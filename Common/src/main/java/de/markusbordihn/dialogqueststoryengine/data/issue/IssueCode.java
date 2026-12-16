@@ -26,6 +26,7 @@ public enum IssueCode {
   EMPTY_CHOICES(IssueSeverity.WARNING, "Dialog node has no choices (terminal node)"),
   EMPTY_PAGES(IssueSeverity.ERROR, "Story entry must have at least one page"),
   EMPTY_STEPS(IssueSeverity.WARNING, "Quest has no steps defined"),
+  TOO_MANY_ENTRIES(IssueSeverity.ERROR, "List has more entries than the client can receive"),
   INVALID_BLOCK_POS(
       IssueSeverity.ERROR, "Block position object is missing x/y/z or has non-integer values"),
   INVALID_FIELD_TYPE(IssueSeverity.ERROR, "Field has an unexpected type"),
@@ -45,6 +46,15 @@ public enum IssueCode {
       IssueSeverity.WARNING, "Dialog graph contains a cycle reachable from start_node"),
   UNREACHABLE_DIALOG_NODE(IssueSeverity.WARNING, "Dialog node has no path from start_node"),
   UNKNOWN_BINDING_KIND(IssueSeverity.ERROR, "Unknown interaction binding kind"),
+  BINDING_EVENT_MISMATCH(IssueSeverity.ERROR, "Interaction event and binding kind do not match"),
+  INVALID_COLOR(IssueSeverity.ERROR, "Invalid color value, expected #RRGGBB or #AARRGGBB"),
+  UNKNOWN_QUEST_REFERENCE(IssueSeverity.ERROR, "Referenced quest does not exist"),
+  UNKNOWN_QUEST_STEP_REFERENCE(
+      IssueSeverity.ERROR, "Referenced quest step does not exist in the referenced quest"),
+  QUEST_NOT_REACHABLE(
+      IssueSeverity.WARNING, "No data pack content starts this quest (command-only start)"),
+  QUEST_NOT_COMPLETABLE(
+      IssueSeverity.WARNING, "Quest chain simulation could not complete this quest"),
   UNKNOWN_INTERACTION_EVENT(IssueSeverity.ERROR, "Unknown interaction event type"),
   COMMAND_ACTION_DISABLED(
       IssueSeverity.WARNING, "run_command action is disabled by server config - action skipped"),

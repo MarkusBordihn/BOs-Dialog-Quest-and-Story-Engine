@@ -19,7 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen;
 
-import de.markusbordihn.dialogqueststoryengine.client.InteractionClientData;
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionClientData;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;

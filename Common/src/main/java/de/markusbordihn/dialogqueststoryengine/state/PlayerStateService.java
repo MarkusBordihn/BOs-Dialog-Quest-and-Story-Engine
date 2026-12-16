@@ -88,9 +88,9 @@ public final class PlayerStateService {
     log.debug("{} Evicted player state cache for {}.", Constants.LOG_PREFIX, playerUuid);
   }
 
-  public static void onServerStopping(MinecraftServer server) {
+  public static void onServerStopped(MinecraftServer server) {
     log.info(
-        "{} Server stopping - clearing player state cache ({} entries).",
+        "{} Server stopped - clearing player state cache ({} entries).",
         Constants.LOG_PREFIX,
         cache.size());
     cache.clear();
@@ -141,5 +141,15 @@ public final class PlayerStateService {
       return Optional.empty();
     }
     return Optional.ofNullable(playerState.getFact(scope, key));
+  }
+
+  public static boolean removeFact(UUID playerUuid, FactScope scope, String key) {
+    PlayerState playerState = cache.get(playerUuid);
+    if (playerState == null || !playerState.hasFact(scope, key)) {
+      return false;
+    }
+    playerState.removeFact(scope, key);
+    PlayerStateEvents.fireFactChanged(playerUuid, scope, key, null);
+    return true;
   }
 }

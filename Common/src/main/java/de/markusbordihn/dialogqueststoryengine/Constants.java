@@ -28,14 +28,15 @@ public final class Constants {
   public static final String MOD_NAMESPACE = "dqse";
   public static final String MOD_NAME = "Dialog, Quest and Story Engine";
   public static final String MOD_COMMAND = "dqse";
-  public static final String MOD_PREFIX = MOD_ID + ".";
   public static final String GUI_PREFIX = "gui." + MOD_ID + ".";
   public static final String LOG_NAME = MOD_NAME;
-  public static final String LOG_PREFIX = "[DQSE]";
+  public static final String LOG_PREFIX = "[" + MOD_NAME + "]";
   public static final String LOG_REGISTER_PREFIX = "Register " + MOD_NAME;
 
   public static final String INTERACTION_WAND = "interaction_wand";
   public static final String HOLOPAD = "holopad";
+  public static final String MARKER_EXCLAMATION = "marker_exclamation";
+  public static final String MARKER_QUESTION = "marker_question";
 
   public static Path GAME_DIR = Paths.get("").toAbsolutePath();
   public static Path CONFIG_DIR = GAME_DIR.resolve("config");

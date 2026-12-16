@@ -25,8 +25,7 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Bread
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ColumnListPanel;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScaledText;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
-import de.markusbordihn.dialogqueststoryengine.content.quest.QuestClientRegistry;
-import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.editor.QuestSummary;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -61,7 +60,7 @@ public class QuestOverviewScreen extends BaseScreen {
 
   @Override
   protected void addWidgets() {
-    ColumnListPanel<QuestDefinition> table =
+    ColumnListPanel<QuestSummary> table =
         new ColumnListPanel<>(0, 0, this.getInnerWidth(), this.getInnerHeight());
     table.addColumn("column.id", 0.5f);
     table.addColumn("column.title_key", 0.35f);
@@ -69,19 +68,16 @@ public class QuestOverviewScreen extends BaseScreen {
     table.setEntryHeight(20);
     table.setEntryRenderer(this::renderEntry);
     table.setOnSelect(
-        definition -> ClientCommandSender.send("dqse quest start " + definition.id()));
-    table.setSearchable(definition -> definition.id() + " " + definition.display().titleKey());
-    table.setItems(
-        QuestClientRegistry.ids().stream()
-            .map(id -> QuestClientRegistry.get(id).orElseThrow())
-            .toList());
+        summary -> ClientCommandSender.send("dqse quest start " + summary.id()));
+    table.setSearchable(summary -> summary.id() + " " + summary.titleKey());
+    table.setItems(EditorContentClientData.quests());
     this.addWidget(table);
   }
 
   private void renderEntry(
       GuiGraphics graphics,
       Font font,
-      QuestDefinition definition,
+      QuestSummary summary,
       int index,
       int x,
       int y,
@@ -93,7 +89,7 @@ public class QuestOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        definition.id().toString(),
+        summary.id().toString(),
         x + columnOffsets[0],
         y + 3,
         palette.onSurface(),
@@ -101,7 +97,7 @@ public class QuestOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        definition.display().titleKey(),
+        summary.titleKey(),
         x + columnOffsets[1],
         y + 3,
         palette.onSurfaceLow(),
@@ -109,7 +105,7 @@ public class QuestOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        String.valueOf(definition.rewards().entries().size()),
+        String.valueOf(summary.rewardCount()),
         x + columnOffsets[2],
         y + 3,
         palette.onSurfaceLow(),

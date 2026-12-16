@@ -21,15 +21,18 @@ package de.markusbordihn.dialogqueststoryengine.server;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
-import de.markusbordihn.dialogqueststoryengine.entity.InteractionEvents;
 import de.markusbordihn.dialogqueststoryengine.interaction.ActionDiagnostics;
+import de.markusbordihn.dialogqueststoryengine.interaction.InteractionEvents;
 import de.markusbordihn.dialogqueststoryengine.interaction.InteractionManager;
 import de.markusbordihn.dialogqueststoryengine.item.InteractionWandItem;
+import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStatePersistence;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
+import de.markusbordihn.dialogqueststoryengine.state.QuestCatalogSync;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -60,12 +63,20 @@ public final class ServerEvents {
   public static void handleServerStopping(MinecraftServer server) {
     log.info("{} server is stopping ...", Constants.MOD_NAME);
     SessionManager.invalidateAll();
-    PlayerStateService.onServerStopping(server);
+    PlayerStatePersistence.saveAll(PlayerStatePersistence.directory(server));
     currentServer = null;
     syncStates.clear();
     InteractionManager.onServerStopping();
     InteractionEvents.clearTrackingData();
     ActionDiagnostics.clearAll();
+    MarkerSync.clearAll();
+    QuestCatalogSync.clearAll();
+  }
+
+  public static void handleServerStopped(MinecraftServer server) {
+    PlayerStatePersistence.saveAll(PlayerStatePersistence.directory(server));
+    PlayerStatePersistence.clear();
+    PlayerStateService.onServerStopped(server);
   }
 
   public static MinecraftServer getServer() {
@@ -77,11 +88,14 @@ public final class ServerEvents {
       return;
     }
 
+    PlayerStatePersistence.handleServerTick(server);
     SessionManager.expireSessions(server);
+    QuestCatalogSync.handleServerTick(server);
+    MarkerSync.handleServerTick(server);
 
     InteractionSavedData data = InteractionSavedData.get(server);
     long currentVersion = data.getSyncVersion();
-    SyncInteractionDataMessage syncMessage = null;
+    List<SyncInteractionDataMessage> syncMessages = null;
 
     List<ServerPlayer> players = server.getPlayerList().getPlayers();
 
@@ -102,17 +116,18 @@ public final class ServerEvents {
           syncStates.computeIfAbsent(player.getUUID(), ignoredUuid -> new PlayerSyncState());
 
       if (holdsWand) {
-        if ((!state.wasHoldingWand || state.lastSyncedVersion != currentVersion)
-            && data.size() > 0) {
-          if (syncMessage == null) {
-            syncMessage = new SyncInteractionDataMessage(data.getAllEntries());
+        if (!state.wasHoldingWand || state.lastSyncedVersion != currentVersion) {
+          if (syncMessages == null) {
+            syncMessages = SyncInteractionDataMessage.paged(data.getAllEntries());
           }
-          NetworkHandlerManager.sendToPlayer(player, syncMessage);
+          for (SyncInteractionDataMessage message : syncMessages) {
+            NetworkHandlerManager.sendToPlayer(player, message);
+          }
           state.lastSyncedVersion = currentVersion;
         }
         state.wasHoldingWand = true;
       } else if (state.wasHoldingWand) {
-        NetworkHandlerManager.sendToPlayer(player, new SyncInteractionDataMessage(null));
+        NetworkHandlerManager.sendToPlayer(player, new SyncInteractionDataMessage(true, List.of()));
         state.wasHoldingWand = false;
       }
     }

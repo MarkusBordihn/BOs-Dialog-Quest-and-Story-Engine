@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "start_node": "start",
+  "nodes": {
+    "start": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.object_conditions.start.text",
+      "choices": [
+        {
+          "id": "object_gated",
+          "label_key": "test.dialog.object_conditions.start.choice.object_gated",
+          "conditions": {
+            "all": [
+              {
+                "type": "dqse:fact_equals",
+                "scope": "player",
+                "fact": "dqse_test.object_known",
+                "value": true
+              }
+            ]
+          },
+          "next": "start"
+        },
+        {
+          "id": "learn_object",
+          "label_key": "test.dialog.object_conditions.start.choice.learn_object",
+          "actions": [
+            {
+              "type": "dqse:set_fact",
+              "scope": "player",
+              "fact": "dqse_test.object_known",
+              "value": true
+            }
+          ],
+          "next": "start"
+        },
+        {
+          "id": "goodbye",
+          "label_key": "test.dialog.object_conditions.start.choice.goodbye",
+          "close": true
+        }
+      ]
+    }
+  }
+}

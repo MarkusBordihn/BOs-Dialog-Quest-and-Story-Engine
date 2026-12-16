@@ -20,10 +20,9 @@
 package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
-import de.markusbordihn.dialogqueststoryengine.commands.suggestion.ContentIdSuggestions;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.story.OpenClientStoryPacket;
+import de.markusbordihn.dialogqueststoryengine.server.commands.suggestion.ContentIdSuggestions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
@@ -46,7 +45,8 @@ public class StoryCommand extends Command {
                             context -> {
                               sendInfoMessage(
                                   context.getSource(),
-                                  "story open: use 'story preview <id>' for Resource Pack stories or create an interactive_story data file.");
+                                  "story open: use 'story preview <id>' for Resource Pack stories"
+                                      + " or create an interactive_story data file.");
                               return 1;
                             })))
         .then(

@@ -39,7 +39,8 @@ public record InteractionEntry(
     ResourceLocation dimension,
     BlockPos blockPos,
     ActionDataSet actionDataSet,
-    boolean cancelDefaultAction) {
+    boolean cancelDefaultAction,
+    ResourceLocation definitionId) {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
@@ -56,6 +57,7 @@ public record InteractionEntry(
   private static final String TAG_BLOCK_Z = "BlockZ";
   private static final String TAG_HAS_BLOCK_POS = "HasBlockPos";
   private static final String TAG_CANCEL_DEFAULT = "CancelDefaultAction";
+  private static final String TAG_DEFINITION_ID = "DefinitionId";
 
   public InteractionEntry(
       InteractionSource source,
@@ -77,7 +79,33 @@ public record InteractionEntry(
         dimension,
         blockPos,
         actionDataSet,
-        false);
+        false,
+        null);
+  }
+
+  public InteractionEntry(
+      InteractionSource source,
+      InteractionEventType eventType,
+      UUID targetId,
+      TargetKind targetKind,
+      InteractionType interactionType,
+      String label,
+      ResourceLocation dimension,
+      BlockPos blockPos,
+      ActionDataSet actionDataSet,
+      boolean cancelDefaultAction) {
+    this(
+        source,
+        eventType,
+        targetId,
+        targetKind,
+        interactionType,
+        label,
+        dimension,
+        blockPos,
+        actionDataSet,
+        cancelDefaultAction,
+        null);
   }
 
   public static InteractionEntry forEntityInteract(
@@ -132,7 +160,7 @@ public record InteractionEntry(
         new ActionDataSet());
   }
 
-  private static InteractionEventType resolveEventType(
+  public static InteractionEventType resolveEventType(
       TargetKind targetKind, InteractionType interactionType) {
     if (targetKind == TargetKind.ENTITY) {
       return InteractionEventType.ON_ENTITY_INTERACT;
@@ -168,7 +196,8 @@ public record InteractionEntry(
           InteractionType.fromName(tag.getString(TAG_INTERACTION_TYPE));
       if (source == null || eventType == null || targetKind == null || interactionType == null) {
         log.warn(
-            "Skipping interaction entry with invalid fields: source={}, eventType={}, targetKind={}, interactionType={}",
+            "Skipping interaction entry with invalid fields: source={}, eventType={},"
+                + " targetKind={}, interactionType={}",
             tag.getString(TAG_SOURCE),
             tag.getString(TAG_EVENT_TYPE),
             tag.getString(TAG_TARGET_KIND),
@@ -180,6 +209,10 @@ public record InteractionEntry(
           tag.contains(TAG_ACTION_DATA)
               ? ActionDataSet.load(tag.getCompound(TAG_ACTION_DATA))
               : new ActionDataSet();
+      ResourceLocation definitionId =
+          tag.contains(TAG_DEFINITION_ID)
+              ? ResourceLocation.tryParse(tag.getString(TAG_DEFINITION_ID))
+              : null;
       return new InteractionEntry(
           source,
           eventType,
@@ -190,7 +223,8 @@ public record InteractionEntry(
           dimension,
           blockPos,
           actionDataSet,
-          tag.getBoolean(TAG_CANCEL_DEFAULT));
+          tag.getBoolean(TAG_CANCEL_DEFAULT),
+          definitionId);
     } catch (Exception e) {
       log.warn("Failed to load interaction entry: {}", e.getMessage());
       return null;
@@ -208,6 +242,7 @@ public record InteractionEntry(
     BlockPos blockPos = buffer.readBoolean() ? buffer.readBlockPos() : null;
     ActionDataSet actionDataSet = ActionDataSet.readFromBuffer(buffer);
     boolean cancelDefaultAction = buffer.readBoolean();
+    ResourceLocation definitionId = buffer.readBoolean() ? buffer.readResourceLocation() : null;
     return new InteractionEntry(
         source,
         eventType,
@@ -218,7 +253,8 @@ public record InteractionEntry(
         dimension,
         blockPos,
         actionDataSet,
-        cancelDefaultAction);
+        cancelDefaultAction,
+        definitionId);
   }
 
   public InteractionEntry withEdits(InteractionType updatedInteractionType, String updatedLabel) {
@@ -250,7 +286,8 @@ public record InteractionEntry(
         this.dimension,
         this.blockPos,
         updatedActionDataSet,
-        updatedCancelDefaultAction);
+        updatedCancelDefaultAction,
+        this.definitionId);
   }
 
   public CompoundTag save() {
@@ -276,6 +313,9 @@ public record InteractionEntry(
     if (this.cancelDefaultAction) {
       tag.putBoolean(TAG_CANCEL_DEFAULT, true);
     }
+    if (this.definitionId != null) {
+      tag.putString(TAG_DEFINITION_ID, this.definitionId.toString());
+    }
     return tag;
   }
 
@@ -294,6 +334,11 @@ public record InteractionEntry(
     }
     this.actionDataSet.writeToBuffer(buffer);
     buffer.writeBoolean(this.cancelDefaultAction);
+    boolean hasDefinitionId = this.definitionId != null;
+    buffer.writeBoolean(hasDefinitionId);
+    if (hasDefinitionId) {
+      buffer.writeResourceLocation(this.definitionId);
+    }
   }
 
   @Override

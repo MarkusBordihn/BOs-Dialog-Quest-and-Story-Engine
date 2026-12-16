@@ -20,7 +20,6 @@
 package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
 import java.util.Collection;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
@@ -46,7 +45,7 @@ public class ReloadCommand extends Command {
         server.getPackRepository().getSelectedPacks().stream()
             .map(Pack::getId)
             .collect(Collectors.toList());
-    sendInfoMessage(source, "Reloading DQSE data packs ...");
+    sendInfoMessage(source, "Reloading data packs ...");
     server
         .reloadResources(selectedPackIds)
         .exceptionally(

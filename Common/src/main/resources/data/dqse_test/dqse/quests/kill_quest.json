@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "display": {
+    "title_key": "test.quest.kill_quest.title",
+    "description_key": "test.quest.kill_quest.description",
+    "category": "dqse_test:testing"
+  },
+  "logic": {
+    "completion_policy": "all_steps",
+    "steps": {
+      "hunt": {
+        "type": "dqse:kill_entity",
+        "entity": "minecraft:chicken",
+        "count": 1
+      }
+    }
+  }
+}

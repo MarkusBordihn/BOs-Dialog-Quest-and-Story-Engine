@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "event": "on_area_enter",
+  "binding": {
+    "kind": "area",
+    "dimension": "minecraft:overworld",
+    "min": {"x": -16, "y": -64, "z": -16},
+    "max": {"x": 16, "y": 320, "z": 16}
+  },
+  "conditions": [
+    {"type": "dqse:fact_equals", "scope": "player", "fact": "dqse_test.enabled", "value": true}
+  ],
+  "actions": [
+    {
+      "type": "dqse:display_title",
+      "title_key": "test.area.title",
+      "subtitle_key": "test.area.subtitle",
+      "times": {"fade_in": 10, "stay": 60, "fade_out": 20}
+    }
+  ]
+}

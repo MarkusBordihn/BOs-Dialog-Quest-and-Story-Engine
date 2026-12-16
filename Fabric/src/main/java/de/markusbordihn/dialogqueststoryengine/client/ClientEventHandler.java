@@ -19,6 +19,8 @@
 
 package de.markusbordihn.dialogqueststoryengine.client;
 
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionHighlightRenderer;
+import de.markusbordihn.dialogqueststoryengine.client.marker.MarkerRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 
 public final class ClientEventHandler {
@@ -27,7 +29,10 @@ public final class ClientEventHandler {
 
   public static void registerEvents() {
     WorldRenderEvents.LAST.register(
-        context ->
-            InteractionHighlightRenderer.renderHighlights(context.matrixStack(), context.camera()));
+        context -> {
+          InteractionHighlightRenderer.renderHighlights(context.matrixStack(), context.camera());
+          MarkerRenderer.renderMarkers(
+              context.matrixStack(), context.camera(), context.tickDelta());
+        });
   }
 }

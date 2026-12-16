@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.gametest;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestAvailability;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.DisplaySection;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.LogicSection;
@@ -31,14 +32,18 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinitio
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestPrerequisites;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
+import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogRemovePacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogUpsertPacket;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
+import de.markusbordihn.dialogqueststoryengine.state.QuestCatalogSync;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgressSync;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +60,9 @@ public class QuestCatalogGameTestHelper {
   private static final ResourceLocation GATE_A = new ResourceLocation("test", "catalog_gate_a");
   private static final ResourceLocation GATE_B = new ResourceLocation("test", "catalog_gate_b");
   private static final ResourceLocation STEPPED = new ResourceLocation("test", "catalog_stepped");
+  private static final ResourceLocation FACT_GATED =
+      new ResourceLocation("test", "catalog_fact_gated");
+  private static final String VISIBILITY_FACT = "test.catalog_visible";
   private static final ResourceLocation MANUAL_STEP = new ResourceLocation("dqse", "manual");
 
   private QuestCatalogGameTestHelper() {}
@@ -131,16 +139,61 @@ public class QuestCatalogGameTestHelper {
     }
   }
 
+  public static void factChangeShowsAndHidesCatalogEntry(GameTestHelper helper) {
+    ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    UUID playerUuid = player.getUUID();
+    CapturingNetworkTestHandler network = installEnvironment();
+    Map<ResourceLocation, QuestDefinition> previous =
+        QuestRegistryTestSupport.install(
+            Map.of(
+                FACT_GATED,
+                quest(
+                    FACT_GATED,
+                    QuestPrerequisites.NONE,
+                    Optional.of(
+                        context ->
+                            context.playerState().hasFact(FactScope.PLAYER, VISIBILITY_FACT)))));
+    try {
+      PlayerStateService.onPlayerDataLoaded(playerUuid, new CompoundTag());
+      QuestCatalogSync.sendInitial(player, PlayerStateService.get(playerUuid).orElseThrow());
+      network.clear();
+
+      PlayerStateService.setFact(
+          playerUuid, FactScope.PLAYER, VISIBILITY_FACT, FactValue.of(true));
+      QuestCatalogSync.handleServerTick(player.server);
+      GameTestHelpers.assertEquals(
+          helper,
+          "Quest appears once its visibility fact is set",
+          QuestAvailability.AVAILABLE,
+          lastCatalogAvailability(network, FACT_GATED));
+
+      PlayerStateService.removeFact(playerUuid, FactScope.PLAYER, VISIBILITY_FACT);
+      QuestCatalogSync.handleServerTick(player.server);
+      GameTestHelpers.assertEquals(
+          helper,
+          "Quest is removed from the client when the fact is gone",
+          List.of(FACT_GATED),
+          network.last(QuestDisplayCatalogRemovePacket.class).questIds());
+    } finally {
+      teardownEnvironment(playerUuid, network, previous);
+    }
+  }
+
   private static QuestAvailability lastCatalogAvailability(
       CapturingNetworkTestHandler network, ResourceLocation questId) {
     List<NetworkMessageRecord> captured = network.captured();
     for (int i = captured.size() - 1; i >= 0; i--) {
       if (captured.get(i) instanceof QuestDisplayCatalogUpsertPacket upsert
-          && upsert.entry().questId().equals(questId)) {
-        return upsert.entry().derivedAvailability();
+          && findEntry(upsert, questId).isPresent()) {
+        return findEntry(upsert, questId).get().derivedAvailability();
       }
     }
     throw new IllegalStateException("No catalog upsert captured for " + questId);
+  }
+
+  private static Optional<QuestDisplayCatalogEntry> findEntry(
+      QuestDisplayCatalogUpsertPacket packet, ResourceLocation questId) {
+    return packet.entries().stream().filter(entry -> entry.questId().equals(questId)).findFirst();
   }
 
   private static int firstIndexOf(
@@ -166,6 +219,7 @@ public class QuestCatalogGameTestHelper {
       Map<ResourceLocation, QuestDefinition> previous) {
     QuestRegistryTestSupport.restore(previous);
     network.restore();
+    QuestCatalogSync.forget(playerUuid);
     PlayerStateService.onPlayerLoggedOut(playerUuid);
     PlayerStateEvents.clearAll();
   }

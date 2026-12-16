@@ -20,42 +20,27 @@
 package de.markusbordihn.dialogqueststoryengine.state;
 
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
-import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
-import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogUpsertPacket;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestChangeResult;
-import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestDisplayCatalogService;
 import de.markusbordihn.dialogqueststoryengine.server.ServerEvents;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class QuestProgressSync {
 
-  private static final Map<UUID, Map<ResourceLocation, QuestDisplayCatalogEntry>> sentCatalog =
-      new ConcurrentHashMap<>();
-
   private QuestProgressSync() {}
 
   public static void register() {
     PlayerStateEvents.addQuestChangedListener(QuestProgressSync::onQuestChanged);
-  }
-
-  public static void seedCatalog(UUID playerUuid, List<QuestDisplayCatalogEntry> entries) {
-    Map<ResourceLocation, QuestDisplayCatalogEntry> snapshot = new ConcurrentHashMap<>();
-    for (QuestDisplayCatalogEntry entry : entries) {
-      snapshot.put(entry.questId(), entry);
-    }
-    sentCatalog.put(playerUuid, snapshot);
-  }
-
-  public static void forget(UUID playerUuid) {
-    sentCatalog.remove(playerUuid);
+    PlayerStateEvents.addFactChangedListener(
+        (playerUuid, scope, key, value) -> QuestCatalogSync.markDirty(playerUuid));
+    PlayerStateEvents.addStoryUnlockedListener(
+        (playerUuid, storyId) -> QuestCatalogSync.markDirty(playerUuid));
+    PlayerStateEvents.addStoryReadListener(
+        (playerUuid, storyId) -> QuestCatalogSync.markDirty(playerUuid));
   }
 
   private static void onQuestChanged(UUID playerUuid, QuestChangeResult change) {
@@ -68,7 +53,7 @@ public final class QuestProgressSync {
       return;
     }
 
-    upsertCatalog(player, playerState, change.questId());
+    QuestCatalogSync.sendQuest(player, playerState, change.questId());
 
     QuestProgress progress = change.questProgress();
     NetworkHandlerManager.sendToPlayer(
@@ -81,27 +66,9 @@ public final class QuestProgressSync {
             progress.revision()));
 
     for (ResourceLocation dependent : QuestContentRegistry.dependentsOf(change.questId())) {
-      upsertCatalog(player, playerState, dependent);
+      QuestCatalogSync.sendQuest(player, playerState, dependent);
     }
-  }
-
-  private static void upsertCatalog(
-      ServerPlayer player, PlayerState playerState, ResourceLocation questId) {
-    QuestContentRegistry.get(questId)
-        .filter(definition -> QuestDisplayCatalogService.isVisible(player, playerState, definition))
-        .ifPresent(
-            definition -> {
-              QuestDisplayCatalogEntry entry =
-                  QuestDisplayCatalogService.buildEntry(player, playerState, definition);
-              Map<ResourceLocation, QuestDisplayCatalogEntry> cache =
-                  sentCatalog.computeIfAbsent(
-                      player.getUUID(), ignored -> new ConcurrentHashMap<>());
-              if (!entry.equals(cache.get(questId))) {
-                NetworkHandlerManager.sendToPlayer(
-                    player, new QuestDisplayCatalogUpsertPacket(entry));
-                cache.put(questId, entry);
-              }
-            });
+    QuestCatalogSync.markDirty(playerUuid);
   }
 
   private static ServerPlayer resolveOnlinePlayer(UUID playerUuid) {

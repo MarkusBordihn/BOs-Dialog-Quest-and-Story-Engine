@@ -21,12 +21,12 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.OpenOverviewScreenMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
+import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -50,7 +50,10 @@ public class InteractionsCommand extends Command {
     }
 
     List<InteractionEntry> entries = InteractionSavedData.get(source.getServer()).getAllEntries();
-    NetworkHandlerManager.sendToPlayer(player, new SyncInteractionDataMessage(entries));
+    for (SyncInteractionDataMessage message : SyncInteractionDataMessage.paged(entries)) {
+      NetworkHandlerManager.sendToPlayer(player, message);
+    }
+    EditorContentSync.send(player);
     NetworkHandlerManager.sendToPlayer(
         player, new OpenOverviewScreenMessage(ScreenType.INTERACTIONS));
     return 1;

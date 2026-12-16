@@ -55,7 +55,8 @@ class InteractionContentRegistryTest {
             InteractionEventType.ON_ENTITY_INTERACT,
             new InteractionBinding.EntityBinding(UUID.randomUUID(), OVERWORLD),
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
 
     InteractionContentRegistry.replaceAll(Map.of(TEST_ID_A, definitionA));
 
@@ -69,7 +70,8 @@ class InteractionContentRegistryTest {
             InteractionEventType.ON_HOLOPAD_USE,
             InteractionBinding.UnboundBinding.INSTANCE,
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
 
     InteractionContentRegistry.replaceAll(Map.of(TEST_ID_B, definitionB));
 
@@ -95,7 +97,8 @@ class InteractionContentRegistryTest {
             InteractionEventType.ON_ENTITY_INTERACT,
             new InteractionBinding.EntityBinding(UUID.randomUUID(), OVERWORLD),
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
     InteractionDefinition definitionB =
         new InteractionDefinition(
             TEST_ID_B,
@@ -103,7 +106,8 @@ class InteractionContentRegistryTest {
             InteractionEventType.ON_HOLOPAD_USE,
             InteractionBinding.UnboundBinding.INSTANCE,
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
 
     InteractionContentRegistry.replaceAll(Map.of(TEST_ID_A, definitionA, TEST_ID_B, definitionB));
 

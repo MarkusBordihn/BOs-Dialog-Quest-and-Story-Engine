@@ -33,6 +33,8 @@ public class ModItems {
 
   public static final Item INTERACTION_WAND = new InteractionWandItem();
   public static final Item HOLOPAD = new BlockItem(ModBlocks.HOLOPAD, new Item.Properties());
+  public static final Item MARKER_EXCLAMATION = new Item(new Item.Properties());
+  public static final Item MARKER_QUESTION = new Item(new Item.Properties());
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private ModItems() {}
@@ -45,5 +47,13 @@ public class ModItems {
         INTERACTION_WAND);
     Registry.register(
         BuiltInRegistries.ITEM, new ResourceLocation(Constants.MOD_ID, Constants.HOLOPAD), HOLOPAD);
+    Registry.register(
+        BuiltInRegistries.ITEM,
+        new ResourceLocation(Constants.MOD_ID, Constants.MARKER_EXCLAMATION),
+        MARKER_EXCLAMATION);
+    Registry.register(
+        BuiltInRegistries.ITEM,
+        new ResourceLocation(Constants.MOD_ID, Constants.MARKER_QUESTION),
+        MARKER_QUESTION);
   }
 }

@@ -22,7 +22,6 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
@@ -58,6 +57,15 @@ public class FactCommand extends Command {
                             context ->
                                 executeGet(
                                     context.getSource(),
+                                    StringArgumentType.getString(context, "key")))))
+        .then(
+            Commands.literal("remove")
+                .then(
+                    Commands.argument("key", StringArgumentType.string())
+                        .executes(
+                            context ->
+                                executeRemove(
+                                    context.getSource(),
                                     StringArgumentType.getString(context, "key")))));
   }
 
@@ -81,6 +89,18 @@ public class FactCommand extends Command {
       sendInfoMessage(source, "fact get: " + key + " = " + formatFactValue(fact.get()));
     } else {
       sendFailureMessage(source, "fact get: key '" + key + "' not found.");
+    }
+
+    return 1;
+  }
+
+  private static int executeRemove(CommandSourceStack source, String key)
+      throws CommandSyntaxException {
+    ServerPlayer player = source.getPlayerOrException();
+    if (PlayerStateService.removeFact(player.getUUID(), FactScope.PLAYER, key)) {
+      sendSuccessMessage(source, "fact remove: " + key + " removed.");
+    } else {
+      sendFailureMessage(source, "fact remove: key '" + key + "' not found.");
     }
 
     return 1;

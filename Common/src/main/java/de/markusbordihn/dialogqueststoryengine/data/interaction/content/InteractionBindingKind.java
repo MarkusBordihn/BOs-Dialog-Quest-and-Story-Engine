@@ -29,6 +29,8 @@ public enum InteractionBindingKind {
   INVENTORY,
   WORLD,
   CUSTOM,
+  AREA,
+  ITEM,
   UNBOUND;
 
   public static Optional<InteractionBindingKind> fromKey(String key) {

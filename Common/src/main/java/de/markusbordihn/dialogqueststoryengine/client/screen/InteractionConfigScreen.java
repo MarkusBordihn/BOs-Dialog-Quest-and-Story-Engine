@@ -19,7 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen;
 
-import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.client.screen.editor.ActionEditorScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Label;
@@ -38,15 +38,14 @@ import de.markusbordihn.dialogqueststoryengine.network.message.RemoveInteraction
 import de.markusbordihn.dialogqueststoryengine.network.message.SaveInteractionMessage;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public class InteractionConfigScreen extends BaseScreen {
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final int FIELD_X = 70;
+  private static final int ROW_HEIGHT = 22;
+
   private final boolean isNew;
   private InteractionEntry entry;
   private String editLabel;
@@ -120,20 +119,29 @@ public class InteractionConfigScreen extends BaseScreen {
 
   @Override
   protected void addWidgets() {
-    int innerWidth = this.getInnerWidth();
-    int labelColumnX = 0;
-    int fieldColumnX = 70;
-    int fieldWidth = innerWidth - fieldColumnX - 10;
-    int row = 0;
-    int rowHeight = 22;
-
+    int row = this.addEditableRows();
+    row = this.addTargetRows(row);
+    this.addWidget(new Separator(0, row, this.getInnerWidth(), true));
+    row += 6;
     this.addWidget(
-        new Label(
-            labelColumnX, row + 4, "field.label", 0, ScaledText.SCALE_SMALL, Label.Alignment.LEFT));
+        new TextButton(
+            0,
+            row,
+            Math.min(this.getInnerWidth(), 160),
+            20,
+            "button.edit_actions",
+            button -> this.openActionEditor()));
+    this.addFooterButtons(row + 28);
+    this.updateButtonStates();
+  }
+
+  private int addEditableRows() {
+    int fieldWidth = this.getInnerWidth() - FIELD_X - 10;
+    this.addLabel(0, 0, "field.label");
     this.labelInput =
         new TextInput(
-            fieldColumnX,
-            row,
+            FIELD_X,
+            0,
             fieldWidth,
             16,
             value -> {
@@ -143,22 +151,17 @@ public class InteractionConfigScreen extends BaseScreen {
     this.labelInput.setValue(this.editLabel);
     this.labelInput.setMaxLength(128);
     this.addWidget(this.labelInput);
-    row += rowHeight;
 
-    List<SelectOption<InteractionType>> typeOptions =
-        Arrays.stream(InteractionType.values())
-            .map(interactionType -> SelectOption.of(interactionType.name(), interactionType))
-            .collect(Collectors.toList());
-    this.addWidget(
-        new Label(
-            labelColumnX, row + 4, "field.type", 0, ScaledText.SCALE_SMALL, Label.Alignment.LEFT));
+    this.addLabel(0, ROW_HEIGHT, "field.type");
     this.typeSelect =
         new SelectBox<>(
-            fieldColumnX,
-            row,
+            FIELD_X,
+            ROW_HEIGHT,
             Math.min(fieldWidth, 120),
             16,
-            typeOptions,
+            Arrays.stream(InteractionType.values())
+                .map(interactionType -> SelectOption.of(interactionType.name(), interactionType))
+                .toList(),
             type -> {
               this.editType = type;
               this.updateButtonStates();
@@ -167,89 +170,34 @@ public class InteractionConfigScreen extends BaseScreen {
             this::closeOverlay);
     this.typeSelect.selectByValue(this.editType);
     this.addWidget(this.typeSelect);
-    row += rowHeight;
+    return ROW_HEIGHT * 2;
+  }
 
-    this.addWidget(
-        new Label(
-            labelColumnX,
-            row + 4,
-            "field.target",
-            0,
-            ScaledText.SCALE_SMALL,
-            Label.Alignment.LEFT));
-    this.addWidget(
-        new Label(
-            fieldColumnX,
-            row + 4,
-            this.entry.targetKind().name(),
-            0,
-            ScaledText.SCALE_SMALL,
-            Label.Alignment.LEFT));
-    row += rowHeight;
-
+  private int addTargetRows(int firstRow) {
+    int row = this.addInfoRow(firstRow, "field.target", this.entry.targetKind().name());
     if (this.entry.blockPos() != null) {
-      this.addWidget(
-          new Label(
-              labelColumnX,
-              row + 4,
-              "field.position",
-              0,
-              ScaledText.SCALE_SMALL,
-              Label.Alignment.LEFT));
-      this.addWidget(
-          new Label(
-              fieldColumnX,
-              row + 4,
-              this.entry.blockPos().toShortString(),
-              0,
-              ScaledText.SCALE_SMALL,
-              Label.Alignment.LEFT));
-      row += rowHeight;
+      row = this.addInfoRow(row, "field.position", this.entry.blockPos().toShortString());
     }
+    return this.addInfoRow(row, "field.dimension", this.entry.dimension().toString());
+  }
 
+  private int addInfoRow(int row, String labelKey, String value) {
+    this.addLabel(0, row, labelKey);
+    this.addLabel(FIELD_X, row, value);
+    return row + ROW_HEIGHT;
+  }
+
+  private void addLabel(int column, int row, String text) {
     this.addWidget(
-        new Label(
-            labelColumnX,
-            row + 4,
-            "field.dimension",
-            0,
-            ScaledText.SCALE_SMALL,
-            Label.Alignment.LEFT));
-    this.addWidget(
-        new Label(
-            fieldColumnX,
-            row + 4,
-            this.entry.dimension().toString(),
-            0,
-            ScaledText.SCALE_SMALL,
-            Label.Alignment.LEFT));
-    row += rowHeight;
+        new Label(column, row + 4, text, 0, ScaledText.SCALE_SMALL, Label.Alignment.LEFT));
+  }
 
-    this.addWidget(new Separator(0, row, innerWidth, true));
-    row += 6;
-
-    TextButton actionsButton =
-        new TextButton(
-            labelColumnX,
-            row,
-            Math.min(innerWidth, 160),
-            20,
-            "button.edit_actions",
-            button -> {
-              List<BreadcrumbBar.Segment> childAncestors = this.buildChildAncestors();
-              ActionEditorScreen editorScreen =
-                  new ActionEditorScreen(
-                      this.entry, childAncestors, updatedEntry -> this.entry = updatedEntry);
-              editorScreen.openScreen();
-            });
-    this.addWidget(actionsButton);
-    row += 28;
-
+  private void addFooterButtons(int row) {
     int buttonWidth = 70;
     int buttonSpacing = 8;
     int buttonCount = this.isNew ? 2 : 3;
     int totalButtonWidth = buttonWidth * buttonCount + buttonSpacing * (buttonCount - 1);
-    int buttonStartX = (innerWidth - totalButtonWidth) / 2;
+    int buttonStartX = (this.getInnerWidth() - totalButtonWidth) / 2;
 
     this.saveButton =
         new TextButton(
@@ -264,22 +212,27 @@ public class InteractionConfigScreen extends BaseScreen {
             "button.cancel",
             button -> this.closeScreen());
     this.addWidget(this.cancelButton);
-
     if (!this.isNew) {
-      TextButton removeButton =
+      this.addWidget(
           new TextButton(
               buttonStartX + (buttonWidth + buttonSpacing) * 2,
               row,
               buttonWidth,
               20,
               "button.remove",
-              button -> {
-                NetworkHandlerManager.sendToServer(new RemoveInteractionMessage(this.entry));
-                this.closeScreen();
-              });
-      this.addWidget(removeButton);
+              button -> this.removeAndClose()));
     }
-    this.updateButtonStates();
+  }
+
+  private void openActionEditor() {
+    new ActionEditorScreen(
+            this.entry, this.buildChildAncestors(), updatedEntry -> this.entry = updatedEntry)
+        .openScreen();
+  }
+
+  private void removeAndClose() {
+    NetworkHandlerManager.sendToServer(new RemoveInteractionMessage(this.entry));
+    this.closeScreen();
   }
 
   private void saveAndClose() {
@@ -292,7 +245,8 @@ public class InteractionConfigScreen extends BaseScreen {
       label = this.editLabel;
     }
     InteractionEntry updatedEntry = this.entry.withEdits(this.editType, label);
-    NetworkHandlerManager.sendToServer(new SaveInteractionMessage(updatedEntry));
+    NetworkHandlerManager.sendToServer(
+        new SaveInteractionMessage(this.entry.eventType(), updatedEntry));
     this.closeScreen();
   }
 

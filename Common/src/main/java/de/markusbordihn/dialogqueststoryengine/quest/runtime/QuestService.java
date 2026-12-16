@@ -23,31 +23,23 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
-import de.markusbordihn.dialogqueststoryengine.data.quest.RewardClaimState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepState;
-import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
-import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardClaimMode;
-import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
-import de.markusbordihn.dialogqueststoryengine.quest.reward.RewardGrantService;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEvents;
-import de.markusbordihn.dialogqueststoryengine.server.ServerEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgress;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -138,7 +130,8 @@ public final class QuestService {
     Map<String, StepProgress> changedSteps = initialiseSteps(questId, questProgress);
 
     playerState.putQuestDirect(questId, questProgress);
-    QuestTrackingService.autoTrackIfNone(resolvePlayer(playerState, null), playerState, questId);
+    QuestTrackingService.autoTrackIfNone(
+        QuestCompletion.resolvePlayer(playerState, null), playerState, questId);
     PlayerStateEvents.fireQuestStarted(playerState.playerUuid(), questId, questProgress);
     QuestStepEvents.handleQuestStarted(playerState, questId);
     return publish(playerState, new QuestChangeResult(questId, questProgress, changedSteps, true));
@@ -197,7 +190,8 @@ public final class QuestService {
     questProgress.setState(QuestState.FAILED);
     playerState.markDirty();
     PlayerStateEvents.fireQuestFailed(playerState.playerUuid(), questId, questProgress);
-    QuestTrackingService.clearIfTracked(resolvePlayer(playerState, null), playerState, questId);
+    QuestTrackingService.clearIfTracked(
+        QuestCompletion.resolvePlayer(playerState, null), playerState, questId);
     return publish(playerState, new QuestChangeResult(questId, questProgress, Map.of(), true));
   }
 
@@ -235,11 +229,13 @@ public final class QuestService {
     Optional<QuestDefinition> definition = QuestContentRegistry.get(questId);
     if (questProgress.state() == QuestState.COMPLETED) {
       boolean applied =
-          applyCompletionActionsOnce(playerState, actionContext, definition, questProgress);
+          QuestCompletion.applyCompletionActionsOnce(
+              playerState, actionContext, definition, questProgress);
       return publish(playerState, new QuestChangeResult(questId, questProgress, Map.of(), applied));
     }
 
-    finalizeCompletion(playerState, actionContext, definition, questId, questProgress);
+    QuestCompletion.finalizeCompletion(
+        playerState, actionContext, definition, questId, questProgress);
     return publish(playerState, new QuestChangeResult(questId, questProgress, Map.of(), true));
   }
 
@@ -290,7 +286,8 @@ public final class QuestService {
       activateDependents(playerState, questId, questProgress, changedSteps);
     }
     boolean completed =
-        evaluateCompletion(playerState, actionContext, questId, questProgress, changedSteps);
+        QuestCompletion.evaluateCompletion(
+            playerState, actionContext, questId, questProgress, changedSteps);
     return publish(
         playerState, new QuestChangeResult(questId, questProgress, changedSteps, completed));
   }
@@ -334,96 +331,6 @@ public final class QuestService {
     return current.withProgress(newProgress);
   }
 
-  private static boolean evaluateCompletion(
-      PlayerState playerState,
-      ActionContext actionContext,
-      ResourceLocation questId,
-      QuestProgress questProgress,
-      Map<String, StepProgress> changedSteps) {
-    if (questProgress.state() != QuestState.ACTIVE) {
-      return false;
-    }
-
-    Optional<QuestDefinition> definition = QuestContentRegistry.get(questId);
-    CompletionPolicy policy =
-        definition
-            .map(questDefinition -> questDefinition.logic().completionPolicy())
-            .orElse(CompletionPolicy.ALL_STEPS);
-
-    Collection<StepProgress> steps = questProgress.steps().values();
-    boolean complete =
-        switch (policy) {
-          case ANY_STEP -> steps.stream().anyMatch(StepProgress::complete);
-          case ALL_STEPS -> {
-            List<StepProgress> nonHidden =
-                steps.stream().filter(step -> step.state() != StepState.HIDDEN).toList();
-            yield !nonHidden.isEmpty() && nonHidden.stream().allMatch(StepProgress::done);
-          }
-        };
-
-    if (!complete) {
-      return false;
-    }
-
-    if (policy == CompletionPolicy.ANY_STEP) {
-      skipRemainingSteps(questProgress, changedSteps);
-    }
-
-    finalizeCompletion(playerState, actionContext, definition, questId, questProgress);
-    return true;
-  }
-
-  private static void finalizeCompletion(
-      PlayerState playerState,
-      ActionContext actionContext,
-      Optional<QuestDefinition> definition,
-      ResourceLocation questId,
-      QuestProgress questProgress) {
-    questProgress.setState(QuestState.COMPLETED);
-    playerState.markDirty();
-    PlayerStateEvents.fireQuestCompleted(playerState.playerUuid(), questId, questProgress);
-    QuestStepEvents.handleQuestCompleted(playerState, questId);
-    applyCompletionActionsOnce(playerState, actionContext, definition, questProgress);
-    definition.ifPresent(
-        quest -> applyCompletionRewards(playerState, actionContext, quest, questProgress));
-    QuestTrackingService.clearIfTracked(
-        resolvePlayer(playerState, actionContext), playerState, questId);
-  }
-
-  private static void applyCompletionRewards(
-      PlayerState playerState,
-      ActionContext actionContext,
-      QuestDefinition definition,
-      QuestProgress questProgress) {
-    RewardSection rewards = definition.rewards();
-    if (rewards.isEmpty() || questProgress.rewardClaimState() != RewardClaimState.NONE) {
-      return;
-    }
-
-    if (rewards.claimMode() == RewardClaimMode.MANUAL) {
-      questProgress.setRewardClaimState(RewardClaimState.AVAILABLE);
-      return;
-    }
-
-    ServerPlayer player = resolvePlayer(playerState, actionContext);
-    if (player == null) {
-      questProgress.setRewardClaimState(RewardClaimState.AVAILABLE);
-      return;
-    }
-
-    boolean granted = RewardGrantService.grantAll(player, rewards.entries()).isEmpty();
-    questProgress.setRewardClaimState(
-        granted ? RewardClaimState.CLAIMED : RewardClaimState.AVAILABLE);
-  }
-
-  private static ServerPlayer resolvePlayer(PlayerState playerState, ActionContext actionContext) {
-    if (actionContext != null && actionContext.player() != null) {
-      return actionContext.player();
-    }
-    MinecraftServer server = ServerEvents.getServer();
-    return server == null ? null : server.getPlayerList().getPlayer(playerState.playerUuid());
-  }
-
   private static void activateDependents(
       PlayerState playerState,
       ResourceLocation questId,
@@ -461,33 +368,6 @@ public final class QuestService {
         return false;
       }
     }
-    return true;
-  }
-
-  private static void skipRemainingSteps(
-      QuestProgress questProgress, Map<String, StepProgress> changedSteps) {
-    for (String stepId : List.copyOf(questProgress.steps().keySet())) {
-      StepProgress progress = questProgress.steps().get(stepId);
-      if (progress.state() == StepState.ACTIVE || progress.state() == StepState.LOCKED) {
-        StepProgress skipped = progress.skipped();
-        questProgress.putStep(stepId, skipped);
-        changedSteps.put(stepId, skipped);
-      }
-    }
-  }
-
-  private static boolean applyCompletionActionsOnce(
-      PlayerState playerState,
-      ActionContext actionContext,
-      Optional<QuestDefinition> definition,
-      QuestProgress questProgress) {
-    if (actionContext == null || questProgress.lastRewardedRevision() == questProgress.revision()) {
-      return false;
-    }
-
-    definition.ifPresent(quest -> quest.onComplete().execute(actionContext));
-    questProgress.setLastRewardedRevision(questProgress.revision());
-    playerState.markDirty();
     return true;
   }
 

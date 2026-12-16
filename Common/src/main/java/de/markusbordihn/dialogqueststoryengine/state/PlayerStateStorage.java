@@ -25,6 +25,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -34,6 +36,9 @@ import org.apache.logging.log4j.Logger;
 public final class PlayerStateStorage {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  private static final String CORRUPT_FILE_SUFFIX = ".corrupt-";
+  private static final DateTimeFormatter BACKUP_TIMESTAMP_FORMAT =
+      DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
   private PlayerStateStorage() {}
 
@@ -43,14 +48,38 @@ public final class PlayerStateStorage {
     }
     try {
       return NbtIo.readCompressed(dataFile.toFile());
-    } catch (IOException ioException) {
-      log.warn(
+    } catch (IOException | RuntimeException exception) {
+      log.error(
           "{} Failed to read player state file {} for {}: {}",
           Constants.LOG_PREFIX,
           dataFile,
           playerUuid,
-          ioException.getMessage());
+          exception.getMessage());
+      moveUnreadableFileAside(dataFile);
       return null;
+    }
+  }
+
+  private static void moveUnreadableFileAside(Path dataFile) {
+    String backupName =
+        dataFile.getFileName()
+            + CORRUPT_FILE_SUFFIX
+            + LocalDateTime.now().format(BACKUP_TIMESTAMP_FORMAT);
+    Path backupFile = dataFile.resolveSibling(backupName);
+    for (int i = 1; Files.exists(backupFile); i++) {
+      backupFile = dataFile.resolveSibling(backupName + "-" + i);
+    }
+
+    try {
+      Files.move(dataFile, backupFile);
+      log.error(
+          "{} Kept the unreadable player state file as {}.", Constants.LOG_PREFIX, backupFile);
+    } catch (IOException ioException) {
+      log.error(
+          "{} Failed to back up unreadable player state file {}: {}",
+          Constants.LOG_PREFIX,
+          dataFile,
+          ioException.getMessage());
     }
   }
 

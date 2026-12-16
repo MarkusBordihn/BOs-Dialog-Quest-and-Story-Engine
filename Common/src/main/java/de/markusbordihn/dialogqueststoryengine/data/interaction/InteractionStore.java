@@ -101,14 +101,6 @@ public class InteractionStore {
     return null;
   }
 
-  public InteractionEntry getFirstInteraction(UUID targetId) {
-    List<InteractionEntry> list = this.entries.get(targetId);
-    if (list == null || list.isEmpty()) {
-      return null;
-    }
-    return list.get(0);
-  }
-
   public List<InteractionEntry> getInteractionsForTarget(UUID targetId) {
     List<InteractionEntry> list = this.entries.get(targetId);
     if (list == null) {

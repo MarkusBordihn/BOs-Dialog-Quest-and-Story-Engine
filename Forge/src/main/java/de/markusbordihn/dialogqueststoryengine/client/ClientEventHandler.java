@@ -19,6 +19,8 @@
 
 package de.markusbordihn.dialogqueststoryengine.client;
 
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionHighlightRenderer;
+import de.markusbordihn.dialogqueststoryengine.client.marker.MarkerRenderer;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -29,6 +31,8 @@ public class ClientEventHandler {
   public static void handleRenderLevelStage(RenderLevelStageEvent event) {
     if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
       InteractionHighlightRenderer.renderHighlights(event.getPoseStack(), event.getCamera());
+      MarkerRenderer.renderMarkers(
+          event.getPoseStack(), event.getCamera(), event.getPartialTick());
     }
   }
 }

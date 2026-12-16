@@ -1,3 +1,26 @@
+buildscript {
+  // The toolkit is only published to Maven Local, so its client test plugin stays optional and a
+  // machine without it still builds and runs the game tests.
+  String toolkitPluginModule = "client_runtime_interface_toolkit-gradle-plugin-${minecraft_version}"
+  String toolkitPluginVersion = '2.5.0'
+  File toolkitPluginDirectory = new File(
+      System.getProperty('maven.repo.local', "${System.getProperty('user.home')}/.m2/repository"),
+      "de/markusbordihn/clientruntimeinterfacetoolkit/${toolkitPluginModule}/${toolkitPluginVersion}")
+  ext.clientRuntimeTestPluginAvailable = toolkitPluginDirectory.isDirectory()
+  repositories {
+    mavenLocal {
+      content {
+        includeGroup 'de.markusbordihn.clientruntimeinterfacetoolkit'
+      }
+    }
+  }
+  dependencies {
+    if (clientRuntimeTestPluginAvailable) {
+      classpath "de.markusbordihn.clientruntimeinterfacetoolkit:${toolkitPluginModule}:${toolkitPluginVersion}"
+    }
+  }
+}
+
 apply plugin: 'java'
 
 def ghostRefScript = file(findProperty('ghostRefIndex') ?: '')
@@ -22,7 +45,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.5'
+    gradleVersion = '8.14.7'
+    distributionSha256Sum = '903bfc4bc7622323124054c10f509246212a1902948bdaf26c379cca8735e856'
     distributionType = Wrapper.DistributionType.BIN
   }
 
@@ -45,4 +69,8 @@ tasks.register('allGameTests') {
   group = 'verification'
   description = 'Runs both Fabric and Forge game tests.'
   dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
+}
+
+if (clientRuntimeTestPluginAvailable) {
+  apply plugin: 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
 }

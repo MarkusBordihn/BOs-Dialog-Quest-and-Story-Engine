@@ -20,13 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.markusbordihn.dialogqueststoryengine.data.session.SessionState;
-import de.markusbordihn.dialogqueststoryengine.data.session.SessionType;
-import java.lang.reflect.Field;
-import java.util.EnumMap;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -55,27 +54,19 @@ class SessionManagerTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
-  void invalidatePlayerSessionsInvalidatesSessionAndAllowsSecondCallAsNoOp() throws Exception {
+  void invalidatePlayerSessionsInvalidatesSessionAndAllowsSecondCallAsNoOp() {
     UUID playerUuid = UUID.randomUUID();
-    UUID sessionId = UUID.randomUUID();
     DialogSession session =
-        new DialogSession(sessionId, playerUuid, new ResourceLocation("test", "dialog"), "start");
-
-    Field sessionsByIdField = SessionManager.class.getDeclaredField("sessionsById");
-    sessionsByIdField.setAccessible(true);
-    ((ConcurrentHashMap<UUID, Session>) sessionsByIdField.get(null)).put(sessionId, session);
-
-    Field sessionsByPlayerField = SessionManager.class.getDeclaredField("sessionsByPlayer");
-    sessionsByPlayerField.setAccessible(true);
-    EnumMap<SessionType, Session> playerMap = new EnumMap<>(SessionType.class);
-    playerMap.put(session.sessionType(), session);
-    ((ConcurrentHashMap<UUID, EnumMap<SessionType, Session>>) sessionsByPlayerField.get(null))
-        .put(playerUuid, playerMap);
+        new DialogSession(
+            UUID.randomUUID(), playerUuid, new ResourceLocation("test", "dialog"), "start");
+    SessionStore.register(session);
+    assertTrue(SessionStore.isCurrent(session));
 
     SessionManager.invalidatePlayerSessions(playerUuid);
 
     assertEquals(SessionState.INVALIDATED, session.state());
+    assertFalse(SessionStore.isCurrent(session));
+    assertNull(SessionStore.find(session.sessionId()));
     SessionManager.invalidatePlayerSessions(playerUuid);
   }
 }

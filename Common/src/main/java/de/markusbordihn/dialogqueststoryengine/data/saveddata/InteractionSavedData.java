@@ -28,12 +28,9 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public class InteractionSavedData extends SavedData {
 
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final String DATA_NAME = Constants.MOD_ID + "_interaction_data";
 
   private final InteractionStore wandStore;
@@ -60,6 +57,18 @@ public class InteractionSavedData extends SavedData {
     this.setDirty();
   }
 
+  public InteractionEntry replace(InteractionEventType previousEventType, InteractionEntry edited) {
+    InteractionEntry rederived =
+        edited.withEdits(
+            edited.interactionType(),
+            edited.label(),
+            edited.actionDataSet(),
+            edited.cancelDefaultAction());
+    this.unregister(rederived.targetId(), previousEventType);
+    this.register(rederived);
+    return rederived;
+  }
+
   public boolean unregister(UUID targetId, InteractionEventType eventType) {
     boolean removed = this.wandStore.unregister(targetId, eventType);
     if (removed) {
@@ -84,10 +93,6 @@ public class InteractionSavedData extends SavedData {
 
   public InteractionEntry getInteraction(UUID targetId, InteractionEventType eventType) {
     return this.wandStore.getInteraction(targetId, eventType);
-  }
-
-  public InteractionEntry getFirstInteraction(UUID targetId) {
-    return this.wandStore.getFirstInteraction(targetId);
   }
 
   public List<InteractionEntry> getInteractionsForTarget(UUID targetId) {

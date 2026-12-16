@@ -30,4 +30,5 @@ public record InteractionDefinition(
     InteractionEventType event,
     InteractionBinding binding,
     ConditionGroup conditions,
-    ActionList actions) {}
+    ActionList actions,
+    boolean once) {}

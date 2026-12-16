@@ -31,6 +31,8 @@ public sealed interface InteractionBinding
         InteractionBinding.InventoryBinding,
         InteractionBinding.WorldBinding,
         InteractionBinding.CustomBinding,
+        InteractionBinding.AreaBinding,
+        InteractionBinding.ItemBinding,
         InteractionBinding.UnboundBinding {
 
   InteractionBindingKind kind();
@@ -78,6 +80,46 @@ public sealed interface InteractionBinding
     @Override
     public InteractionBindingKind kind() {
       return InteractionBindingKind.CUSTOM;
+    }
+  }
+
+  record AreaBinding(ResourceLocation dimension, BlockPos minCorner, BlockPos maxCorner)
+      implements InteractionBinding {
+    public AreaBinding {
+      BlockPos normalizedMin =
+          new BlockPos(
+              Math.min(minCorner.getX(), maxCorner.getX()),
+              Math.min(minCorner.getY(), maxCorner.getY()),
+              Math.min(minCorner.getZ(), maxCorner.getZ()));
+      BlockPos normalizedMax =
+          new BlockPos(
+              Math.max(minCorner.getX(), maxCorner.getX()),
+              Math.max(minCorner.getY(), maxCorner.getY()),
+              Math.max(minCorner.getZ(), maxCorner.getZ()));
+      minCorner = normalizedMin;
+      maxCorner = normalizedMax;
+    }
+
+    public boolean contains(ResourceLocation blockDimension, BlockPos blockPos) {
+      return this.dimension.equals(blockDimension)
+          && blockPos.getX() >= this.minCorner.getX()
+          && blockPos.getX() <= this.maxCorner.getX()
+          && blockPos.getY() >= this.minCorner.getY()
+          && blockPos.getY() <= this.maxCorner.getY()
+          && blockPos.getZ() >= this.minCorner.getZ()
+          && blockPos.getZ() <= this.maxCorner.getZ();
+    }
+
+    @Override
+    public InteractionBindingKind kind() {
+      return InteractionBindingKind.AREA;
+    }
+  }
+
+  record ItemBinding(ResourceLocation itemId) implements InteractionBinding {
+    @Override
+    public InteractionBindingKind kind() {
+      return InteractionBindingKind.ITEM;
     }
   }
 

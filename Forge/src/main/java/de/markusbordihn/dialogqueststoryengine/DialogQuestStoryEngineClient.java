@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine;
 
 import de.markusbordihn.dialogqueststoryengine.client.ClientEventHandler;
 import de.markusbordihn.dialogqueststoryengine.client.ResourceClientEvents;
+import de.markusbordihn.dialogqueststoryengine.config.ClientMarkersConfig;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -35,6 +36,7 @@ public class DialogQuestStoryEngineClient {
   @SuppressWarnings("java:S1118")
   public DialogQuestStoryEngineClient(IEventBus modEventBus) {
     log.info("Initializing {} (Forge-Client) ...", Constants.MOD_NAME);
+    ClientMarkersConfig.load(Constants.CONFIG_DIR);
     MinecraftForge.EVENT_BUS.register(ClientEventHandler.class);
     modEventBus.addListener(this::registerClientReloadListeners);
   }

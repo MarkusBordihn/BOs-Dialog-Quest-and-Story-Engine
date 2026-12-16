@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "start_node": "start",
+  "nodes": {
+    "start": {
+      "speaker_key": "test.courier.name",
+      "text_key": "test.dialog.courier.start.text",
+      "choices": [
+        {
+          "id": "deliver_greeting",
+          "label_key": "test.dialog.courier.start.choice.deliver_greeting",
+          "conditions": [
+            {
+              "type": "dqse:quest_step_state",
+              "quest": "dqse_test:chain_intro",
+              "step": "visit_courier",
+              "state": "active"
+            }
+          ],
+          "actions": [
+            {
+              "type": "dqse:advance_quest_step",
+              "quest": "dqse_test:chain_intro",
+              "step": "visit_courier"
+            }
+          ],
+          "next": "intro_done"
+        },
+        {
+          "id": "start_finale",
+          "label_key": "test.dialog.courier.start.choice.start_finale",
+          "conditions": [
+            {
+              "type": "dqse:quest_state",
+              "quest": "dqse_test:chain_intro",
+              "state": "completed"
+            },
+            {
+              "type": "dqse:quest_state",
+              "quest": "dqse_test:chain_finale",
+              "state": "not_started"
+            }
+          ],
+          "actions": [
+            {"type": "dqse:start_quest", "quest": "dqse_test:chain_finale"}
+          ],
+          "next": "finale_started"
+        },
+        {
+          "id": "receive_feathers",
+          "label_key": "test.dialog.courier.start.choice.receive_feathers",
+          "conditions": [
+            {
+              "type": "dqse:quest_step_state",
+              "quest": "dqse_test:chain_finale",
+              "step": "report_back",
+              "state": "active"
+            },
+            {"type": "dqse:has_item", "item": "minecraft:feather", "count": 2}
+          ],
+          "actions": [
+            {
+              "type": "dqse:advance_quest_step",
+              "quest": "dqse_test:chain_finale",
+              "step": "report_back"
+            }
+          ],
+          "next": "finale_done"
+        },
+        {
+          "id": "goodbye",
+          "label_key": "test.dialog.courier.start.choice.goodbye",
+          "close": true
+        }
+      ]
+    },
+    "intro_done": {
+      "speaker_key": "test.courier.name",
+      "text_key": "test.dialog.courier.intro_done.text",
+      "choices": [
+        {
+          "id": "ok",
+          "label_key": "test.dialog.courier.intro_done.choice.ok",
+          "close": true
+        }
+      ]
+    },
+    "finale_started": {
+      "speaker_key": "test.courier.name",
+      "text_key": "test.dialog.courier.finale_started.text",
+      "choices": [
+        {
+          "id": "ok",
+          "label_key": "test.dialog.courier.finale_started.choice.ok",
+          "close": true
+        }
+      ]
+    },
+    "finale_done": {
+      "speaker_key": "test.courier.name",
+      "text_key": "test.dialog.courier.finale_done.text",
+      "choices": [
+        {
+          "id": "ok",
+          "label_key": "test.dialog.courier.finale_done.choice.ok",
+          "close": true
+        }
+      ]
+    }
+  }
+}

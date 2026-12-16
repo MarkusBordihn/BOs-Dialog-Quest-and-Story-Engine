@@ -158,6 +158,54 @@ class ConditionParserTest {
   }
 
   @Test
+  void parseConditionsField_objectForm_isEvaluatedNotIgnored() {
+    JsonObject member = new JsonObject();
+    member.addProperty("type", "test:always_false");
+    JsonArray members = new JsonArray();
+    members.add(member);
+    JsonObject conditions = new JsonObject();
+    conditions.add("all", members);
+    JsonObject owner = new JsonObject();
+    owner.add("conditions", conditions);
+    List<ContentIssue> issues = noIssues();
+
+    ConditionGroup group =
+        ConditionParser.parseConditionsField(
+            owner, "conditions", ContentType.DIALOG, CONTENT_ID, "test.json", issues);
+
+    assertTrue(issues.isEmpty());
+    assertFalse(group.evaluate(emptyContext()));
+  }
+
+  @Test
+  void parseConditionsField_invalidType_failsClosedWithIssue() {
+    JsonObject owner = new JsonObject();
+    owner.addProperty("conditions", "nope");
+    List<ContentIssue> issues = noIssues();
+
+    ConditionGroup group =
+        ConditionParser.parseConditionsField(
+            owner, "conditions", ContentType.DIALOG, CONTENT_ID, "test.json", issues);
+
+    assertFalse(group.evaluate(emptyContext()));
+    assertEquals(IssueCode.INVALID_FIELD_TYPE, issues.get(0).code());
+  }
+
+  @Test
+  void parseConditionsField_missing_isAlwaysTrue() {
+    ConditionGroup group =
+        ConditionParser.parseConditionsField(
+            new JsonObject(),
+            "conditions",
+            ContentType.DIALOG,
+            CONTENT_ID,
+            "test.json",
+            noIssues());
+
+    assertTrue(group.evaluate(emptyContext()));
+  }
+
+  @Test
   void parse_notAnObject_addsIssue() {
     List<ContentIssue> issues = noIssues();
 

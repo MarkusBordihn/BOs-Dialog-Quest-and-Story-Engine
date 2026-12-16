@@ -20,8 +20,6 @@
 package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
-import de.markusbordihn.dialogqueststoryengine.commands.suggestion.ContentIdSuggestions;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataSet;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
@@ -29,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEvent
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
+import de.markusbordihn.dialogqueststoryengine.server.commands.suggestion.ContentIdSuggestions;
 import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;

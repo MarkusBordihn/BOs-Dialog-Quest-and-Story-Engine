@@ -24,9 +24,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
+import de.markusbordihn.dialogqueststoryengine.data.quest.RewardDisplayEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.PrerequisiteMode;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
@@ -36,6 +41,10 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardClaimMod
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
 import de.markusbordihn.dialogqueststoryengine.logic.action.BuiltinActions;
+import de.markusbordihn.dialogqueststoryengine.quest.reward.BuiltinRewardHandlers;
+import de.markusbordihn.dialogqueststoryengine.quest.reward.RewardGrantContext;
+import de.markusbordihn.dialogqueststoryengine.registry.Registries;
+import de.markusbordihn.dialogqueststoryengine.registry.RewardHandler;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -45,6 +54,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class QuestContentParserTest {
@@ -55,6 +65,11 @@ class QuestContentParserTest {
 
   private static final ResourceLocation EXAMPLES_FIRST_QUEST_ID =
       new ResourceLocation("dqse_example", "first_quest");
+
+  @BeforeAll
+  static void registerRewardHandlers() {
+    BuiltinRewardHandlers.register();
+  }
 
   private static JsonObject loadJson(String classpathPath) {
     try (InputStream stream =
@@ -595,5 +610,110 @@ class QuestContentParserTest {
     assertTrue(
         result.issues().stream().anyMatch(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE));
     assertEquals(List.of(), result.value().get().logic().steps().get("step_1").requires());
+  }
+
+  private JsonObject questWithSteps(int stepCount) {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "display": {
+            "title_key": "quest.test.title",
+            "description_key": "quest.test.desc"
+          },
+          "logic": { "steps": {} }
+        }
+        """);
+    JsonObject steps = input.getAsJsonObject("logic").getAsJsonObject("steps");
+    for (int i = 0; i < stepCount; i++) {
+      steps.add("step_" + i, this.json("{ \"type\": \"dqse:manual\" }"));
+    }
+    return input;
+  }
+
+  private void addExperienceRewards(JsonObject input, int rewardCount) {
+    JsonArray entries = new JsonArray();
+    for (int i = 0; i < rewardCount; i++) {
+      entries.add(this.json("{ \"type\": \"dqse:experience\", \"amount\": 1 }"));
+    }
+    JsonObject rewards = new JsonObject();
+    rewards.add("entries", entries);
+    input.add("rewards", rewards);
+  }
+
+  @Test
+  void acceptsQuestsThatExactlyFillTheCatalogEntry() {
+    JsonObject input = this.questWithSteps(QuestDisplayCatalogEntry.MAXIMUM_STEPS);
+    this.addExperienceRewards(input, QuestDisplayCatalogEntry.MAXIMUM_REWARD_ENTRIES);
+
+    ParseResult<QuestDefinition> result = QuestContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    assertTrue(result.issues().isEmpty());
+  }
+
+  @Test
+  void rejectsQuestsTheClientCouldNotDecode() {
+    JsonObject input = this.questWithSteps(QuestDisplayCatalogEntry.MAXIMUM_STEPS + 1);
+    this.addExperienceRewards(input, QuestDisplayCatalogEntry.MAXIMUM_REWARD_ENTRIES + 1);
+
+    ParseResult<QuestDefinition> result = QuestContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertFalse(result.isSuccess());
+    assertEquals(
+        2,
+        result.issues().stream()
+            .filter(issue -> issue.code() == IssueCode.TOO_MANY_ENTRIES)
+            .count());
+  }
+
+  @Test
+  void rewardTypesOfOtherModsParseTheirOwnFields() {
+    ResourceLocation reputationType = new ResourceLocation("test_mod", "reputation");
+    Registries.REWARDS.register(reputationType, new ReputationRewardHandler(reputationType));
+    JsonObject input = this.questWithSteps(1);
+    input.add(
+        "rewards",
+        this.json(
+            """
+        { "entries": [ { "type": "test_mod:reputation", "faction": "guards" } ] }
+        """));
+
+    ParseResult<QuestDefinition> result = QuestContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    assertEquals(
+        List.of(new ReputationReward(reputationType, "guards")),
+        result.value().get().rewards().entries());
+  }
+
+  private record ReputationReward(ResourceLocation type, String faction) implements RewardEntry {}
+
+  private record ReputationRewardHandler(ResourceLocation type) implements RewardHandler {
+
+    @Override
+    public Optional<RewardEntry> parse(
+        JsonObject entryJson,
+        String entryPath,
+        ResourceLocation questId,
+        String filePath,
+        List<ContentIssue> issues) {
+      return Optional.of(new ReputationReward(this.type, entryJson.get("faction").getAsString()));
+    }
+
+    @Override
+    public Optional<QuestRewardClaimReason> preflight(
+        RewardGrantContext context, RewardEntry entry) {
+      return Optional.empty();
+    }
+
+    @Override
+    public void grant(RewardGrantContext context, RewardEntry entry) {}
+
+    @Override
+    public RewardDisplayEntry displayEntry(RewardEntry entry) {
+      return new RewardDisplayEntry(this.type, Optional.empty(), 1);
+    }
   }
 }

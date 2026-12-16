@@ -25,6 +25,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEvent
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
+import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -65,6 +66,7 @@ public record OpenInteractionScreenMessage(UUID targetId, InteractionEventType e
     InteractionEntry match =
         InteractionSavedData.get(serverPlayer.server).getInteraction(this.targetId, this.eventType);
     if (match != null) {
+      EditorContentSync.send(serverPlayer);
       NetworkHandlerManager.sendToPlayer(
           serverPlayer, new InteractionScreenDataMessage(match, false));
     } else {

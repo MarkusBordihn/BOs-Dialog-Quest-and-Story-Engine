@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.network;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.network.message.EditorContentMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.InteractionListMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.InteractionScreenDataMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.OpenInteractionScreenMessage;
@@ -27,6 +28,7 @@ import de.markusbordihn.dialogqueststoryengine.network.message.OpenOverviewScree
 import de.markusbordihn.dialogqueststoryengine.network.message.RemoveInteractionMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.SaveInteractionMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
+import de.markusbordihn.dialogqueststoryengine.network.message.marker.MarkerSyncPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.ClaimQuestRewardsPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.ClientCloseSessionPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.CloseSessionPacket;
@@ -95,9 +97,13 @@ public final class NetworkHandlerManager {
         SyncInteractionDataMessage.class,
         SyncInteractionDataMessage::create);
     networkHandler.registerClientNetworkMessageHandler(
+        MarkerSyncPacket.MESSAGE_ID, MarkerSyncPacket.class, MarkerSyncPacket::create);
+    networkHandler.registerClientNetworkMessageHandler(
         InteractionScreenDataMessage.MESSAGE_ID,
         InteractionScreenDataMessage.class,
         InteractionScreenDataMessage::create);
+    networkHandler.registerClientNetworkMessageHandler(
+        EditorContentMessage.MESSAGE_ID, EditorContentMessage.class, EditorContentMessage::create);
     networkHandler.registerClientNetworkMessageHandler(
         OpenOverviewScreenMessage.MESSAGE_ID,
         OpenOverviewScreenMessage.class,

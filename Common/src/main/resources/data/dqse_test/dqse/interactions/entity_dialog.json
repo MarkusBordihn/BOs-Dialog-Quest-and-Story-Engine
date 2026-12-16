@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "event": "on_entity_interact",
+  "binding": {
+    "kind": "entity",
+    "dimension": "minecraft:overworld",
+    "target_id": "00000000-0000-4000-8000-0000000000d2"
+  },
+  "conditions": [
+    {"type": "dqse:fact_equals", "scope": "player", "fact": "dqse_test.enabled", "value": true}
+  ],
+  "actions": [
+    {"type": "dqse:open_dialog", "dialog": "dqse_test:guide"}
+  ]
+}

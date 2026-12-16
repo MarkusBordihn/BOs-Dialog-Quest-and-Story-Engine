@@ -188,11 +188,6 @@ class InteractionStoreTest {
   }
 
   @Test
-  void getFirstInteractionReturnsNullForUnknownTarget() {
-    assertNull(this.store.getFirstInteraction(TARGET_A));
-  }
-
-  @Test
   void hasInteractionReflectsRegistrationState() {
     assertFalse(this.store.hasInteraction(TARGET_A, InteractionEventType.ON_ENTITY_INTERACT));
     this.store.register(

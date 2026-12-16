@@ -40,5 +40,11 @@ public final class BuiltinValidators {
     Registries.VALIDATORS.register(
         new ResourceLocation(Constants.MOD_NAMESPACE, "quest_prerequisites"),
         new QuestPrerequisiteValidator());
+    Registries.VALIDATORS.register(
+        new ResourceLocation(Constants.MOD_NAMESPACE, "quest_references"),
+        new QuestReferenceValidator());
+    Registries.VALIDATORS.register(
+        new ResourceLocation(Constants.MOD_NAMESPACE, "quest_chain_simulation"),
+        new QuestChainValidator());
   }
 }

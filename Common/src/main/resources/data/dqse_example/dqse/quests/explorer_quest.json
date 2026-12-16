@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "display": {
+    "title_key": "example.quest.explorer_quest.title",
+    "description_key": "example.quest.explorer_quest.description",
+    "category": "dqse_example:tutorial"
+  },
+  "logic": {
+    "completion_policy": "all_steps",
+    "steps": {
+      "reach_world_spawn": {
+        "type": "dqse:location",
+        "dimension": "minecraft:overworld",
+        "x": 0,
+        "y": 64,
+        "z": 0,
+        "radius": 16
+      }
+    }
+  },
+  "on_complete": [
+    {
+      "type": "dqse:display_title",
+      "title_key": "example.quest.explorer_quest.completed_title",
+      "subtitle_key": "example.quest.explorer_quest.completed_subtitle"
+    }
+  ],
+  "rewards": {
+    "claim_mode": "automatic",
+    "entries": [
+      {"type": "dqse:experience", "amount": 25}
+    ]
+  }
+}

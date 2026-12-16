@@ -73,6 +73,37 @@ public final class ConditionParser {
     return parseLeaf(json, contentType, id, filePath, issues);
   }
 
+  public static ConditionGroup parseConditionsField(
+      JsonObject owner,
+      String fieldName,
+      ContentType contentType,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (!owner.has(fieldName)) {
+      return ConditionGroup.ALWAYS_TRUE;
+    }
+
+    JsonElement field = owner.get(fieldName);
+    if (field.isJsonArray()) {
+      return parseGroup(field.getAsJsonArray(), contentType, id, filePath, issues);
+    }
+    if (field.isJsonObject()) {
+      return new ConditionGroup(
+          GroupOperator.ALL, List.of(parse(field, contentType, id, filePath, issues)));
+    }
+
+    issues.add(
+        ContentIssue.of(
+            IssueCode.INVALID_FIELD_TYPE,
+            contentType,
+            id,
+            filePath,
+            fieldName,
+            Map.of("expected", "array or object")));
+    return new ConditionGroup(GroupOperator.ALL, List.of(Condition.NEVER));
+  }
+
   public static ConditionGroup parseGroup(
       JsonArray array,
       ContentType contentType,

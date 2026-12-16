@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.network.message.session;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.client.ClientProgressState;
+import de.markusbordihn.dialogqueststoryengine.client.marker.MarkerClientData;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -45,5 +46,6 @@ public record ResetProgressPacket() implements NetworkMessageRecord {
   @Override
   public void handleClient() {
     ClientProgressState.clear();
+    MarkerClientData.clear();
   }
 }

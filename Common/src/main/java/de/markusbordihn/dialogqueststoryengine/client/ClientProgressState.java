@@ -77,11 +77,13 @@ public final class ClientProgressState {
   }
 
   public static void apply(QuestDisplayCatalogUpsertPacket packet) {
-    catalog.put(packet.entry().questId(), packet.entry());
+    for (QuestDisplayCatalogEntry entry : packet.entries()) {
+      catalog.put(entry.questId(), entry);
+    }
   }
 
   public static void apply(QuestDisplayCatalogRemovePacket packet) {
-    catalog.remove(packet.questId());
+    packet.questIds().forEach(catalog::remove);
   }
 
   public static Map<ResourceLocation, QuestDisplayCatalogEntry> catalog() {

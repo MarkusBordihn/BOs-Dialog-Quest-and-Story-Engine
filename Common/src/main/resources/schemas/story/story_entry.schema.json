@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "dqse://schemas/story_entry",
-  "title": "DQSE Story Entry Definition",
+  "title": "Dialog, Quest and Story Engine Story Entry Definition",
   "type": "object",
   "required": ["schema", "type", "title_key", "theme", "pages"],
   "additionalProperties": false,

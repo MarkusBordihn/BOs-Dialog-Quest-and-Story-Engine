@@ -31,12 +31,16 @@ import net.minecraft.resources.ResourceLocation;
 public record QuestDisplayCatalogResetPacket(List<QuestDisplayCatalogEntry> entries)
     implements NetworkMessageRecord {
 
+  public static final int MAXIMUM_ENTRIES = 32;
+
   public static final ResourceLocation MESSAGE_ID =
       new ResourceLocation(Constants.MOD_ID, "quest_catalog_reset");
 
   public static QuestDisplayCatalogResetPacket create(FriendlyByteBuf buffer) {
     return new QuestDisplayCatalogResetPacket(
-        buffer.readCollection(ArrayList::new, QuestDisplayCatalogEntry::read));
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_ENTRIES),
+            QuestDisplayCatalogEntry::read));
   }
 
   @Override

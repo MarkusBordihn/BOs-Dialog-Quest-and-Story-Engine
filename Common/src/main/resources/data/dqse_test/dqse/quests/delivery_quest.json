@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "display": {
+    "title_key": "test.quest.delivery_quest.title",
+    "description_key": "test.quest.delivery_quest.description",
+    "category": "dqse_test:testing"
+  },
+  "logic": {
+    "completion_policy": "all_steps",
+    "steps": {
+      "collect": {
+        "type": "dqse:collect_item",
+        "item": "minecraft:paper",
+        "count": 3
+      },
+      "turn_in": {
+        "type": "dqse:manual",
+        "requires": ["collect"]
+      }
+    }
+  },
+  "on_complete": [
+    {
+      "type": "dqse:display_title",
+      "title_key": "test.quest.delivery_quest.completed_title",
+      "mode": "actionbar"
+    }
+  ],
+  "rewards": {
+    "claim_mode": "automatic",
+    "entries": [
+      {"type": "dqse:item", "item": "minecraft:emerald", "count": 2},
+      {"type": "dqse:experience", "amount": 10}
+    ]
+  }
+}

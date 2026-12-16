@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "dqse://schemas/player_state",
-  "title": "DQSE Player State",
-  "description": "Serialized per-player progress data managed by DQSE",
+  "title": "Dialog, Quest and Story Engine Player State",
+  "description": "Serialized per-player progress data managed by Dialog, Quest and Story Engine",
   "type": "object",
   "required": ["schema", "player_uuid"],
   "additionalProperties": false,

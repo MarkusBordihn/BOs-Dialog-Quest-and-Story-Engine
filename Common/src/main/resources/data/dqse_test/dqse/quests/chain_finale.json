@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "display": {
+    "title_key": "test.quest.chain_finale.title",
+    "description_key": "test.quest.chain_finale.description",
+    "category": "dqse_test:testing"
+  },
+  "logic": {
+    "completion_policy": "all_steps",
+    "prerequisites": {
+      "mode": "all",
+      "quests": ["dqse_test:chain_intro"]
+    },
+    "steps": {
+      "gather_feathers": {
+        "type": "dqse:collect_item",
+        "item": "minecraft:feather",
+        "count": 2
+      },
+      "report_back": {
+        "type": "dqse:manual",
+        "requires": ["gather_feathers"]
+      }
+    }
+  },
+  "on_complete": [
+    {
+      "type": "dqse:display_title",
+      "title_key": "test.quest.chain_finale.completed_title",
+      "mode": "actionbar"
+    }
+  ],
+  "rewards": {
+    "claim_mode": "automatic",
+    "entries": [
+      {"type": "dqse:item", "item": "minecraft:emerald", "count": 3},
+      {"type": "dqse:experience", "amount": 20}
+    ]
+  }
+}

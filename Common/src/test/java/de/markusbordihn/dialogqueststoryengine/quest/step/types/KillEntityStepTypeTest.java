@@ -20,7 +20,6 @@
 package de.markusbordihn.dialogqueststoryengine.quest.step.types;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -78,22 +77,5 @@ class KillEntityStepTypeTest {
 
     assertEquals(1, issues.size());
     assertEquals(IssueCode.UNKNOWN_REGISTRY_REFERENCE, issues.get(0).code());
-  }
-
-  @Test
-  void locationStepTypeIsRegisteredButUnsupported() {
-    LocationStepType locationStepType = new LocationStepType();
-    assertFalse(locationStepType.supported());
-
-    List<ContentIssue> issues = new ArrayList<>();
-    locationStepType.validate(
-        QUEST_ID,
-        new RawQuestStep(
-            "goto", LocationStepType.TYPE_ID, JsonParser.parseString("{}").getAsJsonObject()),
-        "file",
-        issues);
-
-    assertEquals(1, issues.size());
-    assertEquals(IssueCode.UNSUPPORTED_STEP_TYPE, issues.get(0).code());
   }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "dqse://schemas/quest",
-  "title": "DQSE Quest Definition",
+  "title": "Dialog, Quest and Story Engine Quest Definition",
   "type": "object",
   "required": ["schema", "display", "logic"],
   "additionalProperties": false,

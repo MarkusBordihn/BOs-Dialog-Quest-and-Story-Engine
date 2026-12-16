@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.content;
 
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentLoaderFabric;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentLoaderFabric;
+import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentLoaderFabric;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentLoaderFabric;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentLoaderFabric;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -34,6 +35,7 @@ public final class ResourceServerEventsFabric {
     helper.registerReloadListener(new QuestContentLoaderFabric());
     helper.registerReloadListener(new InteractiveStoryContentLoaderFabric());
     helper.registerReloadListener(new InteractionContentLoaderFabric());
+    helper.registerReloadListener(new MarkerContentLoaderFabric());
     helper.registerReloadListener(new ValidationReloadListenerFabric());
   }
 }

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "item": "minecraft:beacon",
+  "target": {
+    "kind": "block",
+    "dimension": "minecraft:overworld",
+    "x": 0,
+    "y": 70,
+    "z": 0
+  },
+  "appearance": {
+    "scale": 0.75,
+    "alpha": 0.6,
+    "tint": "#35E0D5",
+    "billboard": false,
+    "spin": true,
+    "bob": true
+  },
+  "status": {
+    "text_key": "test.marker.spawn_beacon.status"
+  },
+  "conditions": [
+    {"type": "dqse:fact_equals", "scope": "player", "fact": "dqse_test.enabled", "value": true}
+  ]
+}

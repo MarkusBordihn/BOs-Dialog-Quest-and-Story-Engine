@@ -25,6 +25,9 @@ import de.markusbordihn.dialogqueststoryengine.content.AbstractJsonContentLoader
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
+import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
+import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEvents;
+import de.markusbordihn.dialogqueststoryengine.state.QuestCatalogSync;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 
@@ -48,14 +51,11 @@ public class QuestContentLoader extends AbstractJsonContentLoader<QuestDefinitio
   }
 
   @Override
-  protected void beforeLoad() {
-    QuestClientRegistry.clear();
-  }
-
-  @Override
   protected void commit(Map<ResourceLocation, QuestDefinition> loaded) {
     QuestContentRegistry.replaceAll(loaded);
-    loaded.values().forEach(QuestClientRegistry::put);
+    QuestStepEvents.updateLocationStepsPresent(loaded.values());
+    QuestCatalogSync.markAllDirty();
+    MarkerSync.markAllDirty();
   }
 
   @Override

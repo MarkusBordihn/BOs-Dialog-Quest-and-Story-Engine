@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dialogqueststoryengine.content.quest;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.content.NarrativeMetadataParser;
@@ -29,7 +28,7 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
-import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.DisplaySection;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.LogicSection;
@@ -38,31 +37,24 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.PrerequisiteMo
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestPrerequisites;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
-import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardClaimMode;
-import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionParser;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionParser;
-import de.markusbordihn.dialogqueststoryengine.utils.DependencyGraph;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.ResourceLocationException;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 
 public final class QuestContentParser {
 
   static final String FIELD_DISPLAY = "display";
   static final String FIELD_LOGIC = "logic";
-  static final String FIELD_ON_COMPLETE = "on_complete";
   static final String FIELD_REWARDS = "rewards";
+  static final String FIELD_ON_COMPLETE = "on_complete";
   static final String FIELD_TITLE_KEY = "title_key";
   static final String FIELD_DESCRIPTION_KEY = "description_key";
   static final String FIELD_CATEGORY = "category";
@@ -76,14 +68,7 @@ public final class QuestContentParser {
   static final String FIELD_QUESTS = "quests";
   static final String FIELD_RESTART_AFTER_FAILURE = "restart_after_failure";
   static final String FIELD_STEPS = "steps";
-  static final String FIELD_REQUIRES = "requires";
   static final String FIELD_COMPLETION_POLICY = "completion_policy";
-  static final String FIELD_TYPE = "type";
-  static final String FIELD_CLAIM_MODE = "claim_mode";
-  static final String FIELD_ENTRIES = "entries";
-  static final String FIELD_ITEM = "item";
-  static final String FIELD_COUNT = "count";
-  static final String FIELD_AMOUNT = "amount";
 
   private QuestContentParser() {}
 
@@ -136,12 +121,71 @@ public final class QuestContentParser {
               issues);
     }
 
-    RewardSection rewards = parseRewards(jsonObject, id, filePath, issues);
+    RewardSection rewards = QuestRewardParser.parseRewards(jsonObject, id, filePath, issues);
+    if (!fitsIntoCatalogEntry(logic.get(), rewards, id, filePath, issues)) {
+      return ParseResult.failure(issues);
+    }
 
     return ParseResult.success(
         new QuestDefinition(
             id, schema.get(), narrative, display.get(), logic.get(), onComplete, rewards),
         issues);
+  }
+
+  private static boolean fitsIntoCatalogEntry(
+      LogicSection logic,
+      RewardSection rewards,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    boolean fits =
+        checkLimit(
+            logic.steps().size(),
+            QuestDisplayCatalogEntry.MAXIMUM_STEPS,
+            FIELD_LOGIC + "." + FIELD_STEPS,
+            id,
+            filePath,
+            issues);
+    fits &=
+        checkLimit(
+            logic.prerequisites().quests().size(),
+            QuestDisplayCatalogEntry.MAXIMUM_PREREQUISITES,
+            FIELD_LOGIC + "." + FIELD_PREREQUISITES,
+            id,
+            filePath,
+            issues);
+    fits &=
+        checkLimit(
+            rewards.entries().size(),
+            QuestDisplayCatalogEntry.MAXIMUM_REWARD_ENTRIES,
+            FIELD_REWARDS,
+            id,
+            filePath,
+            issues);
+    return fits;
+  }
+
+  private static boolean checkLimit(
+      int entryCount,
+      int maximumEntries,
+      String fieldPath,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (entryCount <= maximumEntries) {
+      return true;
+    }
+
+    issues.add(
+        ContentIssue.of(
+            IssueCode.TOO_MANY_ENTRIES,
+            ContentType.QUEST,
+            id,
+            filePath,
+            fieldPath,
+            Map.of(
+                "found", String.valueOf(entryCount), "maximum", String.valueOf(maximumEntries))));
+    return false;
   }
 
   private static Optional<DisplaySection> parseDisplay(
@@ -201,14 +245,14 @@ public final class QuestContentParser {
 
   private static Optional<LogicSection> parseLogic(
       JsonObject logicJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    Map<String, RawQuestStep> steps = parseSteps(logicJson, id, filePath, issues);
+    Map<String, RawQuestStep> steps = QuestStepParser.parseSteps(logicJson, id, filePath, issues);
 
     if (steps.isEmpty()) {
       issues.add(
           ContentIssue.of(IssueCode.EMPTY_STEPS, ContentType.QUEST, id, filePath, FIELD_STEPS));
     }
 
-    if (!validateStepPrerequisites(steps, id, filePath, issues)) {
+    if (!QuestStepParser.validateStepPrerequisites(steps, id, filePath, issues)) {
       return Optional.empty();
     }
 
@@ -304,400 +348,4 @@ public final class QuestContentParser {
             visibilityJson.get(FIELD_WHEN), ContentType.QUEST, id, filePath, issues));
   }
 
-  private static RewardSection parseRewards(
-      JsonObject jsonObject, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    if (!jsonObject.has(FIELD_REWARDS)) {
-      return RewardSection.EMPTY;
-    }
-
-    if (!jsonObject.get(FIELD_REWARDS).isJsonObject()) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              ContentType.QUEST,
-              id,
-              filePath,
-              FIELD_REWARDS,
-              Map.of("expected", "object")));
-      return RewardSection.EMPTY;
-    }
-
-    JsonObject rewardsJson = jsonObject.getAsJsonObject(FIELD_REWARDS);
-    RewardClaimMode claimMode = RewardClaimMode.AUTOMATIC;
-    if (rewardsJson.has(FIELD_CLAIM_MODE) && rewardsJson.get(FIELD_CLAIM_MODE).isJsonPrimitive()) {
-      claimMode =
-          RewardClaimMode.fromKey(rewardsJson.get(FIELD_CLAIM_MODE).getAsString())
-              .orElse(RewardClaimMode.AUTOMATIC);
-    }
-
-    Optional<String> titleKey =
-        OptionalFieldReader.string(
-            rewardsJson,
-            FIELD_TITLE_KEY,
-            FIELD_REWARDS + "." + FIELD_TITLE_KEY,
-            ContentType.QUEST,
-            id,
-            filePath,
-            issues);
-    Optional<String> descriptionKey =
-        OptionalFieldReader.string(
-            rewardsJson,
-            FIELD_DESCRIPTION_KEY,
-            FIELD_REWARDS + "." + FIELD_DESCRIPTION_KEY,
-            ContentType.QUEST,
-            id,
-            filePath,
-            issues);
-
-    List<RewardEntry> entries = parseRewardEntries(rewardsJson, id, filePath, issues);
-    return new RewardSection(claimMode, titleKey, descriptionKey, entries);
-  }
-
-  private static List<RewardEntry> parseRewardEntries(
-      JsonObject rewardsJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    List<RewardEntry> entries = new ArrayList<>();
-    if (!rewardsJson.has(FIELD_ENTRIES) || !rewardsJson.get(FIELD_ENTRIES).isJsonArray()) {
-      return entries;
-    }
-
-    JsonArray array = rewardsJson.getAsJsonArray(FIELD_ENTRIES);
-    for (int i = 0; i < array.size(); i++) {
-      String entryPath = FIELD_REWARDS + "." + FIELD_ENTRIES + "[" + i + "]";
-      JsonElement element = array.get(i);
-      if (!element.isJsonObject()) {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.INVALID_FIELD_TYPE,
-                ContentType.QUEST,
-                id,
-                filePath,
-                entryPath,
-                Map.of("expected", "object")));
-        continue;
-      }
-      parseRewardEntry(element.getAsJsonObject(), entryPath, id, filePath, issues)
-          .ifPresent(entries::add);
-    }
-    return entries;
-  }
-
-  private static Optional<RewardEntry> parseRewardEntry(
-      JsonObject entryJson,
-      String entryPath,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    if (!entryJson.has(FIELD_TYPE) || !entryJson.get(FIELD_TYPE).isJsonPrimitive()) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.MISSING_FIELD,
-              ContentType.QUEST,
-              id,
-              filePath,
-              entryPath + "." + FIELD_TYPE));
-      return Optional.empty();
-    }
-
-    String type = entryJson.get(FIELD_TYPE).getAsString();
-    if (RewardEntry.Item.TYPE_ID.toString().equals(type)) {
-      return parseItemReward(entryJson, entryPath, id, filePath, issues);
-    }
-    if (RewardEntry.Experience.TYPE_ID.toString().equals(type)) {
-      return parseExperienceReward(entryJson, entryPath, id, filePath, issues);
-    }
-
-    issues.add(
-        ContentIssue.of(
-            IssueCode.UNKNOWN_REWARD_TYPE,
-            ContentType.QUEST,
-            id,
-            filePath,
-            entryPath + "." + FIELD_TYPE,
-            Map.of("type", type)));
-    return Optional.empty();
-  }
-
-  private static Optional<RewardEntry> parseItemReward(
-      JsonObject entryJson,
-      String entryPath,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    Optional<ResourceLocation> item =
-        JsonFieldReader.readResourceLocation(
-            entryJson, FIELD_ITEM, ContentType.QUEST, id, filePath, issues);
-    if (item.isEmpty()) {
-      return Optional.empty();
-    }
-
-    if (!RegistryReferenceValidator.requireRegistered(
-        BuiltInRegistries.ITEM,
-        item.get(),
-        ContentType.QUEST,
-        id,
-        filePath,
-        entryPath + "." + FIELD_ITEM,
-        issues)) {
-      return Optional.empty();
-    }
-
-    int count =
-        entryJson.has(FIELD_COUNT)
-            ? OptionalFieldReader.integer(
-                entryJson,
-                FIELD_COUNT,
-                entryPath + "." + FIELD_COUNT,
-                ContentType.QUEST,
-                id,
-                filePath,
-                issues)
-            : 1;
-    if (count <= 0) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_REWARD_AMOUNT,
-              ContentType.QUEST,
-              id,
-              filePath,
-              entryPath + "." + FIELD_COUNT,
-              Map.of("value", String.valueOf(count))));
-      return Optional.empty();
-    }
-
-    return Optional.of(new RewardEntry.Item(item.get(), count));
-  }
-
-  private static Optional<RewardEntry> parseExperienceReward(
-      JsonObject entryJson,
-      String entryPath,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    Optional<Integer> amount =
-        JsonFieldReader.readInt(entryJson, FIELD_AMOUNT, ContentType.QUEST, id, filePath, issues);
-    if (amount.isEmpty()) {
-      return Optional.empty();
-    }
-
-    if (amount.get() <= 0) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_REWARD_AMOUNT,
-              ContentType.QUEST,
-              id,
-              filePath,
-              entryPath + "." + FIELD_AMOUNT,
-              Map.of("value", String.valueOf(amount.get()))));
-      return Optional.empty();
-    }
-
-    return Optional.of(new RewardEntry.Experience(amount.get()));
-  }
-
-  private static Map<String, RawQuestStep> parseSteps(
-      JsonObject logicJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    Map<String, RawQuestStep> steps = new LinkedHashMap<>();
-
-    if (!logicJson.has(FIELD_STEPS) || !logicJson.get(FIELD_STEPS).isJsonObject()) {
-      return steps;
-    }
-
-    for (Map.Entry<String, JsonElement> stepEntry :
-        logicJson.getAsJsonObject(FIELD_STEPS).entrySet()) {
-      String stepId = stepEntry.getKey();
-
-      if (!stepEntry.getValue().isJsonObject()) {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.INVALID_FIELD_TYPE,
-                ContentType.QUEST,
-                id,
-                filePath,
-                FIELD_STEPS + "." + stepId,
-                Map.of("expected", "object")));
-        continue;
-      }
-
-      JsonObject stepJson = stepEntry.getValue().getAsJsonObject();
-
-      if (!stepJson.has(FIELD_TYPE) || !stepJson.get(FIELD_TYPE).isJsonPrimitive()) {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.MISSING_FIELD,
-                ContentType.QUEST,
-                id,
-                filePath,
-                FIELD_STEPS + "." + stepId + "." + FIELD_TYPE));
-        continue;
-      }
-
-      String typeString = stepJson.get(FIELD_TYPE).getAsString();
-      try {
-        steps.put(
-            stepId,
-            new RawQuestStep(
-                stepId,
-                new ResourceLocation(typeString),
-                parseStepDescriptionKey(stepJson, stepId, id, filePath, issues),
-                parseStepRequires(stepJson, stepId, id, filePath, issues),
-                stepJson));
-      } catch (ResourceLocationException e) {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.INVALID_RESOURCE_LOCATION,
-                ContentType.QUEST,
-                id,
-                filePath,
-                FIELD_STEPS + "." + stepId + "." + FIELD_TYPE,
-                Map.of("value", typeString)));
-      }
-    }
-
-    return steps;
-  }
-
-  private static Optional<String> parseStepDescriptionKey(
-      JsonObject stepJson,
-      String stepId,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    if (!stepJson.has(FIELD_DESCRIPTION_KEY)) {
-      return Optional.empty();
-    }
-
-    JsonElement element = stepJson.get(FIELD_DESCRIPTION_KEY);
-    if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              ContentType.QUEST,
-              id,
-              filePath,
-              FIELD_STEPS + "." + stepId + "." + FIELD_DESCRIPTION_KEY,
-              Map.of("expected", "string")));
-      return Optional.empty();
-    }
-
-    return Optional.of(element.getAsString());
-  }
-
-  private static List<String> parseStepRequires(
-      JsonObject stepJson,
-      String stepId,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    List<String> requires = new ArrayList<>();
-    if (!stepJson.has(FIELD_REQUIRES)) {
-      return requires;
-    }
-
-    JsonElement element = stepJson.get(FIELD_REQUIRES);
-    if (!element.isJsonArray()) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              ContentType.QUEST,
-              id,
-              filePath,
-              FIELD_STEPS + "." + stepId + "." + FIELD_REQUIRES,
-              Map.of("expected", "array")));
-      return requires;
-    }
-
-    for (JsonElement entry : element.getAsJsonArray()) {
-      if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
-        requires.add(entry.getAsString());
-      } else {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.INVALID_FIELD_TYPE,
-                ContentType.QUEST,
-                id,
-                filePath,
-                FIELD_STEPS + "." + stepId + "." + FIELD_REQUIRES,
-                Map.of("expected", "string")));
-      }
-    }
-    return requires;
-  }
-
-  private static boolean validateStepPrerequisites(
-      Map<String, RawQuestStep> steps,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    boolean valid = true;
-    for (RawQuestStep step : steps.values()) {
-      String path = FIELD_STEPS + "." + step.id() + "." + FIELD_REQUIRES;
-      Set<String> seen = new HashSet<>();
-      for (String required : step.requires()) {
-        if (!seen.add(required)) {
-          issues.add(
-              ContentIssue.of(
-                  IssueCode.DUPLICATE_STEP_PREREQUISITE,
-                  ContentType.QUEST,
-                  id,
-                  filePath,
-                  path,
-                  Map.of("step", required)));
-          valid = false;
-        } else if (required.equals(step.id())) {
-          issues.add(
-              ContentIssue.of(
-                  IssueCode.SELF_STEP_PREREQUISITE,
-                  ContentType.QUEST,
-                  id,
-                  filePath,
-                  path,
-                  Map.of("step", required)));
-          valid = false;
-        } else if (!steps.containsKey(required)) {
-          issues.add(
-              ContentIssue.of(
-                  IssueCode.UNKNOWN_STEP_PREREQUISITE,
-                  ContentType.QUEST,
-                  id,
-                  filePath,
-                  path,
-                  Map.of("step", required)));
-          valid = false;
-        }
-      }
-    }
-
-    return validateNoPrerequisiteCycle(steps, id, filePath, issues) && valid;
-  }
-
-  private static boolean validateNoPrerequisiteCycle(
-      Map<String, RawQuestStep> steps,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    Map<String, List<String>> edges = new LinkedHashMap<>();
-    for (RawQuestStep step : steps.values()) {
-      edges.put(
-          step.id(),
-          step.requires().stream()
-              .distinct()
-              .filter(required -> !required.equals(step.id()) && steps.containsKey(required))
-              .toList());
-    }
-
-    Set<String> cycleSteps = DependencyGraph.findCycleNodes(edges);
-    if (cycleSteps.isEmpty()) {
-      return true;
-    }
-
-    issues.add(
-        ContentIssue.of(
-            IssueCode.STEP_PREREQUISITE_CYCLE,
-            ContentType.QUEST,
-            id,
-            filePath,
-            FIELD_STEPS,
-            Map.of("steps", String.join(", ", cycleSteps))));
-    return false;
-  }
 }

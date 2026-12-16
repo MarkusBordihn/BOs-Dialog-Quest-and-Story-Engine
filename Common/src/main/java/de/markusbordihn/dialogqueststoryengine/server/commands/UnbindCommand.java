@@ -21,10 +21,9 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import de.markusbordihn.dialogqueststoryengine.commands.BindManager;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
-import de.markusbordihn.dialogqueststoryengine.commands.suggestion.InteractionTypeSuggestions;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
+import de.markusbordihn.dialogqueststoryengine.interaction.binding.BindManager;
+import de.markusbordihn.dialogqueststoryengine.server.commands.suggestion.InteractionTypeSuggestions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;

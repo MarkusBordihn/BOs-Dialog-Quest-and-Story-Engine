@@ -19,13 +19,24 @@
 
 package de.markusbordihn.dialogqueststoryengine.registry;
 
+import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
 import de.markusbordihn.dialogqueststoryengine.data.quest.RewardDisplayEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.quest.reward.RewardGrantContext;
+import java.util.List;
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 
 public interface RewardHandler {
+
+  Optional<RewardEntry> parse(
+      JsonObject entryJson,
+      String entryPath,
+      ResourceLocation questId,
+      String filePath,
+      List<ContentIssue> issues);
 
   Optional<QuestRewardClaimReason> preflight(RewardGrantContext context, RewardEntry entry);
 

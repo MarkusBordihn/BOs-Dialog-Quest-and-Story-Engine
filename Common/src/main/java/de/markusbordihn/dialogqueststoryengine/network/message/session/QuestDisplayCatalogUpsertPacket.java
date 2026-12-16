@@ -23,22 +23,28 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.client.ClientProgressState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-public record QuestDisplayCatalogUpsertPacket(QuestDisplayCatalogEntry entry)
+public record QuestDisplayCatalogUpsertPacket(List<QuestDisplayCatalogEntry> entries)
     implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
       new ResourceLocation(Constants.MOD_ID, "quest_catalog_upsert");
 
   public static QuestDisplayCatalogUpsertPacket create(FriendlyByteBuf buffer) {
-    return new QuestDisplayCatalogUpsertPacket(QuestDisplayCatalogEntry.read(buffer));
+    return new QuestDisplayCatalogUpsertPacket(
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(
+                ArrayList::new, QuestDisplayCatalogResetPacket.MAXIMUM_ENTRIES),
+            QuestDisplayCatalogEntry::read));
   }
 
   @Override
   public void write(FriendlyByteBuf buffer) {
-    this.entry.write(buffer);
+    buffer.writeCollection(this.entries, (elementBuffer, entry) -> entry.write(elementBuffer));
   }
 
   @Override

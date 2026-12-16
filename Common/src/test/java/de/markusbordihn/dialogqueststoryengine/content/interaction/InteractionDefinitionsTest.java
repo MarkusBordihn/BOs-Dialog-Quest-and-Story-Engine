@@ -24,13 +24,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionSource;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionBinding;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
+import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +52,8 @@ class InteractionDefinitionsTest {
             InteractionEventType.ON_HOLOPAD_USE,
             InteractionBinding.UnboundBinding.INSTANCE,
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
 
     Optional<InteractionEntry> entry = InteractionDefinitions.toEntry(definition);
 
@@ -65,12 +70,15 @@ class InteractionDefinitionsTest {
             InteractionEventType.ON_ENTITY_INTERACT,
             new InteractionBinding.EntityBinding(targetId, OVERWORLD),
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
 
     Optional<InteractionEntry> entry = InteractionDefinitions.toEntry(definition);
 
     assertTrue(entry.isPresent());
+    assertEquals(InteractionSource.DATAPACK, entry.get().source());
     assertEquals(TEST_ID.toString(), entry.get().label());
+    assertEquals(TEST_ID, entry.get().definitionId());
     assertEquals(targetId, entry.get().targetId());
     assertEquals(OVERWORLD, entry.get().dimension());
   }
@@ -85,12 +93,17 @@ class InteractionDefinitionsTest {
             InteractionEventType.ON_BLOCK_INTERACT,
             new InteractionBinding.BlockBinding(blockPos, OVERWORLD),
             ConditionGroup.ALWAYS_TRUE,
-            ActionList.EMPTY);
+            ActionList.EMPTY,
+            false);
 
     Optional<InteractionEntry> entry = InteractionDefinitions.toEntry(definition);
 
     assertTrue(entry.isPresent());
     assertEquals(OVERWORLD, entry.get().dimension());
     assertEquals(blockPos, entry.get().blockPos());
+    assertEquals(
+        BlockUUID.fromBlockPos(ResourceKey.create(Registries.DIMENSION, OVERWORLD), blockPos),
+        entry.get().targetId());
+    assertEquals(TEST_ID, entry.get().definitionId());
   }
 }

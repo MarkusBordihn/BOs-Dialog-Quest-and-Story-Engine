@@ -22,22 +22,29 @@ package de.markusbordihn.dialogqueststoryengine.network.message.session;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.client.ClientProgressState;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-public record QuestDisplayCatalogRemovePacket(ResourceLocation questId)
+public record QuestDisplayCatalogRemovePacket(List<ResourceLocation> questIds)
     implements NetworkMessageRecord {
+
+  public static final int MAXIMUM_ENTRIES = 256;
 
   public static final ResourceLocation MESSAGE_ID =
       new ResourceLocation(Constants.MOD_ID, "quest_catalog_remove");
 
   public static QuestDisplayCatalogRemovePacket create(FriendlyByteBuf buffer) {
-    return new QuestDisplayCatalogRemovePacket(buffer.readResourceLocation());
+    return new QuestDisplayCatalogRemovePacket(
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_ENTRIES),
+            FriendlyByteBuf::readResourceLocation));
   }
 
   @Override
   public void write(FriendlyByteBuf buffer) {
-    buffer.writeResourceLocation(this.questId);
+    buffer.writeCollection(this.questIds, FriendlyByteBuf::writeResourceLocation);
   }
 
   @Override

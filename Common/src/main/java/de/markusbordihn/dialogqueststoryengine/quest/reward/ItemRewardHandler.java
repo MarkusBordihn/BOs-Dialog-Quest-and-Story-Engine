@@ -19,18 +19,82 @@
 
 package de.markusbordihn.dialogqueststoryengine.quest.reward;
 
+import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.data.ContentType;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
+import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
 import de.markusbordihn.dialogqueststoryengine.data.quest.RewardDisplayEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.registry.RewardHandler;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 public final class ItemRewardHandler implements RewardHandler {
 
+  private static final String FIELD_ITEM = "item";
+  private static final String FIELD_COUNT = "count";
+
   private static ItemStack stackFor(RewardEntry.Item item) {
     return new ItemStack(BuiltInRegistries.ITEM.get(item.item()), item.count());
+  }
+
+  @Override
+  public Optional<RewardEntry> parse(
+      JsonObject entryJson,
+      String entryPath,
+      ResourceLocation questId,
+      String filePath,
+      List<ContentIssue> issues) {
+    Optional<ResourceLocation> item =
+        JsonFieldReader.readResourceLocation(
+            entryJson, FIELD_ITEM, ContentType.QUEST, questId, filePath, issues);
+    if (item.isEmpty()) {
+      return Optional.empty();
+    }
+
+    if (!RegistryReferenceValidator.requireRegistered(
+        BuiltInRegistries.ITEM,
+        item.get(),
+        ContentType.QUEST,
+        questId,
+        filePath,
+        entryPath + "." + FIELD_ITEM,
+        issues)) {
+      return Optional.empty();
+    }
+
+    int count =
+        entryJson.has(FIELD_COUNT)
+            ? OptionalFieldReader.integer(
+                entryJson,
+                FIELD_COUNT,
+                entryPath + "." + FIELD_COUNT,
+                ContentType.QUEST,
+                questId,
+                filePath,
+                issues)
+            : 1;
+    if (count <= 0) {
+      issues.add(
+          ContentIssue.of(
+              IssueCode.INVALID_REWARD_AMOUNT,
+              ContentType.QUEST,
+              questId,
+              filePath,
+              entryPath + "." + FIELD_COUNT,
+              Map.of("value", String.valueOf(count))));
+      return Optional.empty();
+    }
+
+    return Optional.of(new RewardEntry.Item(item.get(), count));
   }
 
   @Override

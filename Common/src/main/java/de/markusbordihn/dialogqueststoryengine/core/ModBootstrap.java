@@ -23,6 +23,7 @@ import de.markusbordihn.dialogqueststoryengine.interaction.InteractionRegistry;
 import de.markusbordihn.dialogqueststoryengine.logic.action.BuiltinActions;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.BuiltinConditions;
 import de.markusbordihn.dialogqueststoryengine.logic.context.BuiltinContextValueProviders;
+import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
 import de.markusbordihn.dialogqueststoryengine.quest.reward.BuiltinRewardHandlers;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestChatFeedback;
 import de.markusbordihn.dialogqueststoryengine.quest.step.BuiltinQuestSteps;
@@ -51,6 +52,7 @@ public final class ModBootstrap {
     BuiltinValidators.register();
     QuestProgressSync.register();
     QuestChatFeedback.register();
+    MarkerSync.register();
     initialized = true;
   }
 }

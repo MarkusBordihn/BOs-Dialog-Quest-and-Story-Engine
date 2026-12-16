@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "display": {
+    "title_key": "test.quest.chain_intro.title",
+    "description_key": "test.quest.chain_intro.description",
+    "category": "dqse_test:testing"
+  },
+  "logic": {
+    "completion_policy": "all_steps",
+    "steps": {
+      "visit_courier": {
+        "type": "dqse:manual"
+      }
+    }
+  },
+  "rewards": {
+    "claim_mode": "automatic",
+    "entries": [
+      {"type": "dqse:experience", "amount": 5}
+    ]
+  }
+}

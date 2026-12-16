@@ -144,14 +144,8 @@ public final class InteractiveStoryContentParser {
       }
 
       ConditionGroup conditions =
-          choiceJson.has(FIELD_CONDITIONS) && choiceJson.get(FIELD_CONDITIONS).isJsonArray()
-              ? ConditionParser.parseGroup(
-                  choiceJson.getAsJsonArray(FIELD_CONDITIONS),
-                  ContentType.INTERACTIVE_STORY,
-                  id,
-                  filePath,
-                  issues)
-              : ConditionGroup.ALWAYS_TRUE;
+          ConditionParser.parseConditionsField(
+              choiceJson, FIELD_CONDITIONS, ContentType.INTERACTIVE_STORY, id, filePath, issues);
 
       ActionList actions =
           choiceJson.has(FIELD_ACTIONS) && choiceJson.get(FIELD_ACTIONS).isJsonArray()

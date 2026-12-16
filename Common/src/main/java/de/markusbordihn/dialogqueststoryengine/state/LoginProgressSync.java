@@ -19,16 +19,12 @@
 
 package de.markusbordihn.dialogqueststoryengine.state;
 
-import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
-import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogResetPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.ResetProgressPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.StoryDeltaPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.TrackedQuestPacket;
-import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestDisplayCatalogService;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -42,10 +38,7 @@ public final class LoginProgressSync {
 
   private static void send(ServerPlayer player, PlayerState playerState) {
     NetworkHandlerManager.sendToPlayer(player, new ResetProgressPacket());
-    List<QuestDisplayCatalogEntry> catalog =
-        QuestDisplayCatalogService.visibleCatalog(player, playerState);
-    NetworkHandlerManager.sendToPlayer(player, new QuestDisplayCatalogResetPacket(catalog));
-    QuestProgressSync.seedCatalog(player.getUUID(), catalog);
+    QuestCatalogSync.sendInitial(player, playerState);
     playerState
         .allQuests()
         .forEach(

@@ -30,17 +30,16 @@ public enum InteractionEventType {
   ON_STEP_ON,
   ON_COMMAND,
   ON_HOLOPAD_USE,
-  ON_EASY_NPC_INTERACT;
+  ON_EASY_NPC_INTERACT,
+  ON_PLAYER_JOIN,
+  ON_AREA_ENTER,
+  ON_ITEM_USE;
 
   private final ResourceLocation resourceLocation =
       new ResourceLocation(Constants.MOD_ID, this.name().toLowerCase(Locale.ROOT));
 
   public static InteractionEventType fromName(String name) {
     return EnumKeys.byName(InteractionEventType.class, name).orElse(null);
-  }
-
-  public static InteractionEventType fromJsonKey(String key) {
-    return fromName(key);
   }
 
   public ResourceLocation resourceLocation() {

@@ -26,9 +26,8 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionBinding;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
-import java.nio.charset.StandardCharsets;
+import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.Optional;
-import java.util.UUID;
 
 public final class InteractionDefinitions {
 
@@ -48,7 +47,9 @@ public final class InteractionDefinitions {
               definition.id().toString(),
               entityBinding.dimension(),
               null,
-              new ActionDataSet()));
+              new ActionDataSet(),
+              false,
+              definition.id()));
     }
 
     if (binding instanceof InteractionBinding.BlockBinding blockBinding) {
@@ -56,15 +57,15 @@ public final class InteractionDefinitions {
           new InteractionEntry(
               InteractionSource.DATAPACK,
               definition.event(),
-              UUID.nameUUIDFromBytes(
-                  (blockBinding.dimension() + "@" + blockBinding.blockPos().toShortString())
-                      .getBytes(StandardCharsets.UTF_8)),
+              BlockUUID.fromBlockPos(blockBinding.dimension(), blockBinding.blockPos()),
               TargetKind.BLOCK,
               InteractionType.RIGHT_CLICK,
               definition.id().toString(),
               blockBinding.dimension(),
               blockBinding.blockPos(),
-              new ActionDataSet()));
+              new ActionDataSet(),
+              false,
+              definition.id()));
     }
 
     return Optional.empty();

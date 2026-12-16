@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "start_node": "start",
+  "nodes": {
+    "start": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.guide.start.text",
+      "choices": [
+        {
+          "id": "welcome_package",
+          "label_key": "test.dialog.guide.start.choice.welcome_package",
+          "once": true,
+          "actions": [
+            {"type": "dqse:give_item", "item": "minecraft:emerald", "count": 1},
+            {"type": "dqse:send_message", "message": "You received your one-time welcome package."}
+          ],
+          "next": "start"
+        },
+        {
+          "id": "start_quest",
+          "label_key": "test.dialog.guide.start.choice.start_quest",
+          "conditions": [
+            {
+              "type": "dqse:quest_state",
+              "quest": "dqse_test:delivery_quest",
+              "state": "not_started"
+            }
+          ],
+          "actions": [
+            {"type": "dqse:start_quest", "quest": "dqse_test:delivery_quest"}
+          ],
+          "next": "quest_started"
+        },
+        {
+          "id": "turn_in",
+          "label_key": "test.dialog.guide.start.choice.turn_in",
+          "conditions": [
+            {
+              "type": "dqse:quest_step_state",
+              "quest": "dqse_test:delivery_quest",
+              "step": "turn_in",
+              "state": "active"
+            },
+            {"type": "dqse:has_item", "item": "minecraft:paper", "count": 3}
+          ],
+          "actions": [
+            {
+              "type": "dqse:advance_quest_step",
+              "quest": "dqse_test:delivery_quest",
+              "step": "turn_in"
+            }
+          ],
+          "next": "thanks"
+        },
+        {
+          "id": "secret",
+          "label_key": "test.dialog.guide.start.choice.secret",
+          "conditions": [
+            {
+              "type": "dqse:fact_equals",
+              "scope": "player",
+              "fact": "dqse_test.secret_known",
+              "value": true
+            }
+          ],
+          "next": "secret_room"
+        },
+        {
+          "id": "learn_secret",
+          "label_key": "test.dialog.guide.start.choice.learn_secret",
+          "actions": [
+            {
+              "type": "dqse:set_fact",
+              "scope": "player",
+              "fact": "dqse_test.secret_known",
+              "value": true
+            }
+          ],
+          "next": "start"
+        },
+        {
+          "id": "start_chain",
+          "label_key": "test.dialog.guide.start.choice.start_chain",
+          "conditions": [
+            {
+              "type": "dqse:quest_state",
+              "quest": "dqse_test:chain_intro",
+              "state": "not_started"
+            }
+          ],
+          "actions": [
+            {"type": "dqse:start_quest", "quest": "dqse_test:chain_intro"}
+          ],
+          "next": "chain_started"
+        },
+        {
+          "id": "goodbye",
+          "label_key": "test.dialog.guide.start.choice.goodbye",
+          "close": true
+        }
+      ]
+    },
+    "chain_started": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.guide.chain_started.text",
+      "choices": [
+        {
+          "id": "ok",
+          "label_key": "test.dialog.guide.chain_started.choice.ok",
+          "close": true
+        }
+      ]
+    },
+    "quest_started": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.guide.quest_started.text",
+      "choices": [
+        {
+          "id": "ok",
+          "label_key": "test.dialog.guide.quest_started.choice.ok",
+          "close": true
+        }
+      ]
+    },
+    "thanks": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.guide.thanks.text",
+      "choices": [
+        {
+          "id": "done",
+          "label_key": "test.dialog.guide.thanks.choice.done",
+          "close": true
+        }
+      ]
+    },
+    "secret_room": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.guide.secret_room.text",
+      "choices": [
+        {
+          "id": "back",
+          "label_key": "test.dialog.guide.secret_room.choice.back",
+          "next": "start"
+        }
+      ]
+    }
+  }
+}

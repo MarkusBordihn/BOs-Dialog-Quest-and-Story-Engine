@@ -21,7 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.network;
 
 public final class ProtocolVersion {
 
-  public static final int CURRENT = 3;
+  public static final int CURRENT = 5;
 
   private ProtocolVersion() {}
 

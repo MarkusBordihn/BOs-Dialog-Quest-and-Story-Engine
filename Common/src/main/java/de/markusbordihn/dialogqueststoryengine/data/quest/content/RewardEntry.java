@@ -22,7 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.data.quest.content;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import net.minecraft.resources.ResourceLocation;
 
-public sealed interface RewardEntry permits RewardEntry.Item, RewardEntry.Experience {
+public interface RewardEntry {
 
   ResourceLocation type();
 

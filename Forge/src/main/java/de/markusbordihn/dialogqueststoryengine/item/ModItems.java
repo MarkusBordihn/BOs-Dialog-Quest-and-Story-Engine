@@ -39,5 +39,11 @@ public class ModItems {
       ITEMS.register(
           Constants.HOLOPAD, () -> new BlockItem(ModBlocks.HOLOPAD.get(), new Item.Properties()));
 
+  public static final RegistryObject<Item> MARKER_EXCLAMATION =
+      ITEMS.register(Constants.MARKER_EXCLAMATION, () -> new Item(new Item.Properties()));
+
+  public static final RegistryObject<Item> MARKER_QUESTION =
+      ITEMS.register(Constants.MARKER_QUESTION, () -> new Item(new Item.Properties()));
+
   private ModItems() {}
 }

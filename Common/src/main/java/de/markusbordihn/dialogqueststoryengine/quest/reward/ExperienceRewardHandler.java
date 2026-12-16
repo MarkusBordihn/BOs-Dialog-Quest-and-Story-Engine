@@ -19,13 +19,52 @@
 
 package de.markusbordihn.dialogqueststoryengine.quest.reward;
 
+import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.data.ContentType;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
 import de.markusbordihn.dialogqueststoryengine.data.quest.RewardDisplayEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.registry.RewardHandler;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 
 public final class ExperienceRewardHandler implements RewardHandler {
+
+  private static final String FIELD_AMOUNT = "amount";
+
+  @Override
+  public Optional<RewardEntry> parse(
+      JsonObject entryJson,
+      String entryPath,
+      ResourceLocation questId,
+      String filePath,
+      List<ContentIssue> issues) {
+    Optional<Integer> amount =
+        JsonFieldReader.readInt(
+            entryJson, FIELD_AMOUNT, ContentType.QUEST, questId, filePath, issues);
+    if (amount.isEmpty()) {
+      return Optional.empty();
+    }
+
+    if (amount.get() <= 0) {
+      issues.add(
+          ContentIssue.of(
+              IssueCode.INVALID_REWARD_AMOUNT,
+              ContentType.QUEST,
+              questId,
+              filePath,
+              entryPath + "." + FIELD_AMOUNT,
+              Map.of("value", String.valueOf(amount.get()))));
+      return Optional.empty();
+    }
+
+    return Optional.of(new RewardEntry.Experience(amount.get()));
+  }
 
   @Override
   public Optional<QuestRewardClaimReason> preflight(RewardGrantContext context, RewardEntry entry) {

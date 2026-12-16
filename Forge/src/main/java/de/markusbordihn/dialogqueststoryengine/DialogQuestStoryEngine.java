@@ -22,20 +22,22 @@ package de.markusbordihn.dialogqueststoryengine;
 import cpw.mods.modlauncher.Launcher;
 import cpw.mods.modlauncher.api.IEnvironment;
 import de.markusbordihn.dialogqueststoryengine.block.ModBlocks;
-import de.markusbordihn.dialogqueststoryengine.commands.CommandsEventHandler;
 import de.markusbordihn.dialogqueststoryengine.config.FeedbackConfig;
+import de.markusbordihn.dialogqueststoryengine.config.MarkersConfig;
+import de.markusbordihn.dialogqueststoryengine.config.PersistenceConfig;
 import de.markusbordihn.dialogqueststoryengine.config.SecurityConfig;
 import de.markusbordihn.dialogqueststoryengine.config.ValidationConfig;
 import de.markusbordihn.dialogqueststoryengine.content.DataPackReloadEventHandler;
 import de.markusbordihn.dialogqueststoryengine.content.DataPackReloadNotifier;
 import de.markusbordihn.dialogqueststoryengine.core.ModBootstrap;
 import de.markusbordihn.dialogqueststoryengine.debug.DebugManager;
-import de.markusbordihn.dialogqueststoryengine.entity.InteractionEventHandler;
-import de.markusbordihn.dialogqueststoryengine.entity.QuestStepEventHandler;
+import de.markusbordihn.dialogqueststoryengine.interaction.InteractionEventHandler;
 import de.markusbordihn.dialogqueststoryengine.item.ModItems;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandler;
+import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEventHandler;
 import de.markusbordihn.dialogqueststoryengine.server.PlayerStateEventHandler;
 import de.markusbordihn.dialogqueststoryengine.server.ServerEventHandler;
+import de.markusbordihn.dialogqueststoryengine.server.commands.CommandsEventHandler;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.tabs.ModTabs;
 import java.util.Optional;
@@ -73,8 +75,10 @@ public class DialogQuestStoryEngine {
     Constants.CONFIG_DIR = FMLPaths.CONFIGDIR.get();
 
     SecurityConfig.load(Constants.CONFIG_DIR);
+    MarkersConfig.load(Constants.CONFIG_DIR);
     ValidationConfig.load(Constants.CONFIG_DIR);
     FeedbackConfig.load(Constants.CONFIG_DIR);
+    PersistenceConfig.load(Constants.CONFIG_DIR);
     ModBootstrap.initialize();
 
     log.info("{} Items ...", Constants.LOG_REGISTER_PREFIX);

@@ -45,4 +45,6 @@ public interface QuestStepHandler {
   default void onItemPickup(QuestStepContext context) {}
 
   default void onEntityKilled(QuestStepContext context, LivingEntity killed) {}
+
+  default void onPlayerBlockChange(QuestStepContext context) {}
 }

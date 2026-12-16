@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "event": "on_item_use",
+  "binding": {"kind": "item", "item": "minecraft:book"},
+  "conditions": [
+    {"type": "dqse:fact_equals", "scope": "player", "fact": "dqse_test.enabled", "value": true}
+  ],
+  "actions": [
+    {"type": "dqse:open_dialog", "dialog": "dqse_test:courier"}
+  ]
+}

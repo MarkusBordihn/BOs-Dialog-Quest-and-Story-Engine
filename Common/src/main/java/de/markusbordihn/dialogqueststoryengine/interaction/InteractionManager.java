@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEvent
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionSource;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionStore;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
+import de.markusbordihn.dialogqueststoryengine.interaction.trigger.ContentTriggerIndex;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -38,11 +39,6 @@ public final class InteractionManager {
 
   public static void registerDatapackInteraction(InteractionEntry entry) {
     DATAPACK_STORE.register(entry);
-  }
-
-  public static boolean unregisterDatapackInteraction(
-      UUID targetId, InteractionEventType eventType) {
-    return DATAPACK_STORE.unregister(targetId, eventType);
   }
 
   public static void registerApiInteraction(InteractionEntry entry) {
@@ -71,17 +67,6 @@ public final class InteractionManager {
     };
   }
 
-  public static List<InteractionEntry> allByEventType(
-      MinecraftServer server, InteractionEventType eventType) {
-    return Stream.of(
-            InteractionSavedData.get(server).getAllEntries(),
-            DATAPACK_STORE.getAllEntries(),
-            API_STORE.getAllEntries())
-        .flatMap(List::stream)
-        .filter(entry -> entry.eventType() == eventType)
-        .toList();
-  }
-
   public static boolean hasStepOnInteractions(MinecraftServer server) {
     return InteractionSavedData.get(server).hasStepOnInteractions()
         || DATAPACK_STORE.hasStepOnInteractions()
@@ -95,5 +80,6 @@ public final class InteractionManager {
   public static void onServerStopping() {
     DATAPACK_STORE.clearAll();
     API_STORE.clearAll();
+    ContentTriggerIndex.clear();
   }
 }

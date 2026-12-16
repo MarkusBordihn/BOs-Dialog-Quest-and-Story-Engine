@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "event": "on_block_interact",
+  "binding": {"kind": "block", "dimension": "minecraft:overworld", "x": 60, "y": 100, "z": 3},
+  "conditions": [
+    {"type": "dqse:fact_equals", "scope": "player", "fact": "dqse_test.enabled", "value": true}
+  ],
+  "actions": [
+    {"type": "dqse:send_message", "message": "The bound block answers."}
+  ]
+}

@@ -25,6 +25,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentParser;
+import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentParser;
 import de.markusbordihn.dialogqueststoryengine.core.ModBootstrap;
@@ -82,11 +83,45 @@ class BundledExampleLoadTest {
 
   @Test
   void bundledQuestsLoadWithoutIssues() {
-    for (String name : List.of("first_quest", "hunt_quest")) {
+    for (String name : List.of("first_quest", "hunt_quest", "explorer_quest")) {
       assertLoadsWithoutIssues(
           "data/dqse_example/dqse/quests/" + name + ".json",
           (id, json) -> QuestContentParser.parse(id, name + ".json", json));
     }
+  }
+
+  @Test
+  void bundledMarkersLoadWithoutIssues() {
+    assertLoadsWithoutIssues(
+        "data/dqse_example/dqse/markers/oak_log_delivery_marker.json",
+        (id, json) -> MarkerContentParser.parse(id, "oak_log_delivery_marker.json", json));
+  }
+
+  @Test
+  void bundledTestNamespaceInteractionsLoadWithoutIssues() {
+    for (String name :
+        List.of("join_welcome", "area_banner", "compass_message", "paper_dialog", "book_courier")) {
+      assertLoadsWithoutIssues(
+          "data/dqse_test/dqse/interactions/" + name + ".json",
+          (id, json) -> InteractionContentParser.parse(id, name + ".json", json));
+    }
+  }
+
+  @Test
+  void bundledTestNamespaceDialogQuestAndMarkerLoadWithoutIssues() {
+    for (String name : List.of("guide", "courier")) {
+      assertLoadsWithoutIssues(
+          "data/dqse_test/dqse/dialogs/" + name + ".json",
+          (id, json) -> DialogContentParser.parse(id, name + ".json", json));
+    }
+    for (String name : List.of("delivery_quest", "chain_intro", "chain_finale")) {
+      assertLoadsWithoutIssues(
+          "data/dqse_test/dqse/quests/" + name + ".json",
+          (id, json) -> QuestContentParser.parse(id, name + ".json", json));
+    }
+    assertLoadsWithoutIssues(
+        "data/dqse_test/dqse/markers/spawn_beacon_marker.json",
+        (id, json) -> MarkerContentParser.parse(id, "spawn_beacon_marker.json", json));
   }
 
   @Test

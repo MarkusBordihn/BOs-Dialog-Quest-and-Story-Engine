@@ -22,8 +22,6 @@ package de.markusbordihn.dialogqueststoryengine.content.dialog;
 import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.content.AbstractJsonContentLoader;
-import de.markusbordihn.dialogqueststoryengine.content.dialog.runtime.DialogRuntimeRegistry;
-import de.markusbordihn.dialogqueststoryengine.content.dialog.runtime.JsonDialogRuntime;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
@@ -50,21 +48,8 @@ public class DialogContentLoader extends AbstractJsonContentLoader<DialogDefinit
   }
 
   @Override
-  protected void beforeLoad() {
-    DialogClientRegistry.clear();
-    DialogRuntimeRegistry.invalidateAll();
-  }
-
-  @Override
   protected void commit(Map<ResourceLocation, DialogDefinition> loaded) {
     DialogContentRegistry.replaceAll(loaded);
-    loaded
-        .values()
-        .forEach(
-            definition -> {
-              DialogClientRegistry.put(definition);
-              DialogRuntimeRegistry.put(new JsonDialogRuntime(definition));
-            });
   }
 
   @Override

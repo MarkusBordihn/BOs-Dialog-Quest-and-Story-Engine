@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.InteractionListMessage;
+import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
 import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.List;
 import java.util.UUID;
@@ -71,6 +72,7 @@ public class InteractionWandItem extends Item {
 
     List<InteractionEntry> existing =
         InteractionSavedData.get(((ServerPlayer) player).server).getInteractionsForTarget(targetId);
+    EditorContentSync.send((ServerPlayer) player);
     NetworkHandlerManager.sendToPlayer(
         (ServerPlayer) player,
         new InteractionListMessage(
@@ -94,6 +96,7 @@ public class InteractionWandItem extends Item {
 
     List<InteractionEntry> existing =
         InteractionSavedData.get(((ServerPlayer) player).server).getInteractionsForTarget(targetId);
+    EditorContentSync.send((ServerPlayer) player);
     NetworkHandlerManager.sendToPlayer(
         (ServerPlayer) player,
         new InteractionListMessage(

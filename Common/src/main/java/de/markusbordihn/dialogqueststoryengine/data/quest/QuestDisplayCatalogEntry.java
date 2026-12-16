@@ -48,6 +48,10 @@ public record QuestDisplayCatalogEntry(
     int sortOrder,
     List<QuestStepDisplayEntry> steps) {
 
+  public static final int MAXIMUM_PREREQUISITES = 32;
+  public static final int MAXIMUM_REWARD_ENTRIES = 32;
+  public static final int MAXIMUM_STEPS = 32;
+
   public static QuestDisplayCatalogEntry read(FriendlyByteBuf buffer) {
     ResourceLocation questId = buffer.readResourceLocation();
     String titleKey = buffer.readUtf();
@@ -66,14 +70,19 @@ public record QuestDisplayCatalogEntry(
     QuestAvailability availability = buffer.readEnum(QuestAvailability.class);
     PrerequisiteMode prerequisiteMode = buffer.readEnum(PrerequisiteMode.class);
     List<ResourceLocation> visiblePrerequisiteIds =
-        buffer.readCollection(ArrayList::new, FriendlyByteBuf::readResourceLocation);
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_PREREQUISITES),
+            FriendlyByteBuf::readResourceLocation);
     Optional<String> rewardTitleKey = buffer.readOptional(FriendlyByteBuf::readUtf);
     Optional<String> rewardDescriptionKey = buffer.readOptional(FriendlyByteBuf::readUtf);
     List<RewardDisplayEntry> rewardEntries =
-        buffer.readCollection(ArrayList::new, RewardDisplayEntry::read);
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_REWARD_ENTRIES),
+            RewardDisplayEntry::read);
     int sortOrder = buffer.readVarInt();
     List<QuestStepDisplayEntry> steps =
-        buffer.readCollection(ArrayList::new, QuestStepDisplayEntry::read);
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_STEPS), QuestStepDisplayEntry::read);
     return new QuestDisplayCatalogEntry(
         questId,
         titleKey,

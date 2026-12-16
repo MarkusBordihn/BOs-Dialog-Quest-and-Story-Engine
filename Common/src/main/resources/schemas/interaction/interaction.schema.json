@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "dqse://schemas/interaction",
-  "title": "DQSE Interaction Definition",
+  "title": "Dialog, Quest and Story Engine Interaction Definition",
   "type": "object",
   "required": ["schema", "event"],
   "additionalProperties": false,
@@ -10,22 +10,51 @@
     "schema": {"type": "integer", "const": 1},
     "event": {
       "type": "string",
-      "enum": ["on_entity_interact", "on_block_interact", "on_step_on", "on_holopad_use"]
+      "enum": [
+        "on_entity_interact",
+        "on_block_interact",
+        "on_step_on",
+        "on_holopad_use",
+        "on_player_join",
+        "on_area_enter",
+        "on_item_use"
+      ]
     },
     "binding": {
       "type": "object",
       "required": ["kind"],
       "additionalProperties": false,
       "properties": {
-        "kind": {"type": "string", "enum": ["entity", "block", "unbound"]},
+        "kind": {
+          "type": "string",
+          "enum": ["entity", "block", "player", "area", "item", "unbound"]
+        },
         "target_id": {"type": "string"},
         "dimension": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
         "x": {"type": "integer"},
         "y": {"type": "integer"},
-        "z": {"type": "integer"}
+        "z": {"type": "integer"},
+        "min": {"$ref": "#/definitions/blockPosition"},
+        "max": {"$ref": "#/definitions/blockPosition"},
+        "center": {"$ref": "#/definitions/blockPosition"},
+        "radius": {"type": "integer", "minimum": 1},
+        "item": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"}
       }
     },
-    "conditions": {"type": "array", "items": {"type": "object"}},
+    "once": {"type": "boolean"},
+    "conditions": {"type": ["array", "object"], "items": {"type": "object"}},
     "actions": {"type": "array", "items": {"type": "object"}}
+  },
+  "definitions": {
+    "blockPosition": {
+      "type": "object",
+      "required": ["x", "y", "z"],
+      "additionalProperties": false,
+      "properties": {
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "z": {"type": "integer"}
+      }
+    }
   }
 }

@@ -72,6 +72,14 @@ public record RunFunctionAction(ResourceLocation function, int permissionLevel) 
 
   @Override
   public void execute(ActionContext actionContext) {
+    if (!SecurityConfig.isCommandActionsEnabled()) {
+      log.warn(
+          "{} run_function is disabled by security config - skipping for event '{}'",
+          Constants.LOG_PREFIX,
+          actionContext.interactionEventId());
+      return;
+    }
+
     if (actionContext.server() == null) {
       return;
     }

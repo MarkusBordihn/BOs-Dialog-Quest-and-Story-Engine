@@ -21,7 +21,6 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dialogqueststoryengine.Constants;
-import de.markusbordihn.dialogqueststoryengine.commands.Command;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
@@ -65,16 +64,8 @@ public class ValidateCommand extends Command {
             + " interaction(s).");
 
     List<ContentIssue> issues = ContentIssueTracker.issues();
-    long errorCount = 0;
-    long warningCount = 0;
-    for (ContentIssue issue : issues) {
-      if (issue.severity() == IssueSeverity.ERROR) {
-        errorCount++;
-      } else if (issue.severity() == IssueSeverity.WARNING) {
-        warningCount++;
-      }
-    }
-
+    long errorCount = countIssues(issues, IssueSeverity.ERROR);
+    long warningCount = countIssues(issues, IssueSeverity.WARNING);
     if (issues.isEmpty()) {
       sendSuccessMessage(source, "Validation passed - 0 errors, 0 warnings.");
       return 1;
@@ -90,30 +81,9 @@ public class ValidateCommand extends Command {
             + Math.min(issues.size(), MAX_INLINE_ISSUES)
             + ":");
 
-    int shown = 0;
-    for (ContentIssue issue : issues) {
-      if (shown >= MAX_INLINE_ISSUES) {
-        break;
-      }
-
-      String location =
-          issue.file() != null && !issue.file().isEmpty() ? issue.file() : "[cross-reference]";
-      String field = issue.field() != null ? " @ " + issue.field() : "";
-      sendInfoMessage(
-          source,
-          "  ["
-              + issue.severity()
-              + "] "
-              + issue.code().name()
-              + " | "
-              + issue.contentType()
-              + " "
-              + issue.id()
-              + " | "
-              + location
-              + field);
-      shown++;
-    }
+    issues.stream()
+        .limit(MAX_INLINE_ISSUES)
+        .forEach(issue -> sendInfoMessage(source, "  " + formatIssue(issue)));
 
     if (issues.size() > MAX_INLINE_ISSUES) {
       int remaining = issues.size() - MAX_INLINE_ISSUES;
@@ -124,6 +94,10 @@ public class ValidateCommand extends Command {
     }
 
     return errorCount > 0 ? 0 : 1;
+  }
+
+  private static long countIssues(List<ContentIssue> issues, IssueSeverity severity) {
+    return issues.stream().filter(issue -> issue.severity() == severity).count();
   }
 
   private static String formatIssue(ContentIssue issue) {

@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.server;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -36,6 +37,11 @@ public class ServerEventHandler {
   @SubscribeEvent
   public static void handleServerStoppingEvent(ServerStoppingEvent event) {
     ServerEvents.handleServerStopping(event.getServer());
+  }
+
+  @SubscribeEvent
+  public static void handleServerStoppedEvent(ServerStoppedEvent event) {
+    ServerEvents.handleServerStopped(event.getServer());
   }
 
   @SubscribeEvent

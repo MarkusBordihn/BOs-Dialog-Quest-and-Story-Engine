@@ -120,6 +120,285 @@ class InteractionContentParserTest {
   }
 
   @Test
+  void areaBindingWithMinMaxParsesAndNormalizesCorners() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_area_enter",
+          "binding": {
+            "kind": "area",
+            "dimension": "minecraft:overworld",
+            "min": { "x": 120, "y": 80, "z": 120 },
+            "max": { "x": 100, "y": 60, "z": 100 }
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    InteractionBinding.AreaBinding area =
+        (InteractionBinding.AreaBinding) result.value().get().binding();
+    assertEquals(100, area.minCorner().getX());
+    assertEquals(60, area.minCorner().getY());
+    assertEquals(120, area.maxCorner().getX());
+    assertEquals(80, area.maxCorner().getY());
+  }
+
+  @Test
+  void areaBindingWithCenterAndRadiusExpandsToBox() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_area_enter",
+          "binding": {
+            "kind": "area",
+            "dimension": "minecraft:overworld",
+            "center": { "x": 110, "y": 70, "z": 110 },
+            "radius": 10
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    InteractionBinding.AreaBinding area =
+        (InteractionBinding.AreaBinding) result.value().get().binding();
+    assertEquals(100, area.minCorner().getX());
+    assertEquals(120, area.maxCorner().getX());
+    assertTrue(area.contains(new ResourceLocation("minecraft", "overworld"), area.minCorner()));
+  }
+
+  @Test
+  void areaBindingWithNonPositiveRadiusFails() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_area_enter",
+          "binding": {
+            "kind": "area",
+            "dimension": "minecraft:overworld",
+            "center": { "x": 0, "y": 64, "z": 0 },
+            "radius": 0
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertFalse(result.isSuccess());
+    assertTrue(
+        result.issues().stream().anyMatch(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE));
+  }
+
+  @Test
+  void itemBindingParsesRegisteredItem() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_item_use",
+          "binding": {
+            "kind": "item",
+            "item": "minecraft:compass"
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    InteractionBinding.ItemBinding item =
+        (InteractionBinding.ItemBinding) result.value().get().binding();
+    assertEquals(new ResourceLocation("minecraft", "compass"), item.itemId());
+  }
+
+  @Test
+  void itemBindingWithUnknownItemFails() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_item_use",
+          "binding": {
+            "kind": "item",
+            "item": "minecraft:not_a_real_item"
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertFalse(result.isSuccess());
+  }
+
+  @Test
+  void playerBindingParsesForPlayerJoin() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_player_join",
+          "binding": { "kind": "player" },
+          "once": true
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    assertInstanceOf(InteractionBinding.PlayerBinding.class, result.value().get().binding());
+    assertTrue(result.value().get().once());
+  }
+
+  @Test
+  void bindingEventMismatchFails() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_block_interact",
+          "binding": {
+            "kind": "area",
+            "dimension": "minecraft:overworld",
+            "min": { "x": 0, "y": 0, "z": 0 },
+            "max": { "x": 1, "y": 1, "z": 1 }
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertFalse(result.isSuccess());
+    assertTrue(
+        result.issues().stream()
+            .anyMatch(issue -> issue.code() == IssueCode.BINDING_EVENT_MISMATCH));
+  }
+
+  @Test
+  void areaEventWithEntityBindingFails() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_area_enter",
+          "binding": {
+            "kind": "entity",
+            "target_id": "550e8400-e29b-41d4-a716-446655440000",
+            "dimension": "minecraft:overworld"
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertFalse(result.isSuccess());
+    assertTrue(
+        result.issues().stream()
+            .anyMatch(issue -> issue.code() == IssueCode.BINDING_EVENT_MISMATCH));
+  }
+
+  @Test
+  void onceDefaultsToFalse() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_block_interact",
+          "binding": {
+            "kind": "block",
+            "dimension": "minecraft:overworld",
+            "x": 0,
+            "y": 64,
+            "z": 0
+          }
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    assertFalse(result.value().get().once());
+  }
+
+  @Test
+  void onceParsesTrue() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_block_interact",
+          "binding": {
+            "kind": "block",
+            "dimension": "minecraft:overworld",
+            "x": 0,
+            "y": 64,
+            "z": 0
+          },
+          "once": true
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    assertTrue(result.value().get().once());
+  }
+
+  @Test
+  void onceWithInvalidTypeReportsIssueAndDefaultsToFalse() {
+    JsonObject input =
+        this.json(
+            """
+        {
+          "schema": 1,
+          "event": "on_block_interact",
+          "binding": {
+            "kind": "block",
+            "dimension": "minecraft:overworld",
+            "x": 0,
+            "y": 64,
+            "z": 0
+          },
+          "once": "yes"
+        }
+        """);
+
+    ParseResult<InteractionDefinition> result =
+        InteractionContentParser.parse(TEST_ID, TEST_FILE, input);
+
+    assertTrue(result.isSuccess());
+    assertFalse(result.value().get().once());
+    assertTrue(
+        result.issues().stream()
+            .anyMatch(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE));
+  }
+
+  @Test
   void parsesExampleOpenHelloDialog() {
     JsonObject input = loadJson("data/dqse_example/dqse/interactions/open_hello_dialog.json");
 

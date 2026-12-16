@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.logic.action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.AdvanceQuestStepAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.CloseSessionAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.CompleteQuestAction;
+import de.markusbordihn.dialogqueststoryengine.logic.action.types.DisplayTitleAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.FailQuestAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.GiveExperienceAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.GiveItemAction;
@@ -57,6 +58,7 @@ public final class BuiltinActions {
     Registries.ACTIONS.register(RunFunctionAction.TYPE_ID, RunFunctionAction::parse);
     Registries.ACTIONS.register(RunCommandAction.TYPE_ID, RunCommandAction::parse);
     Registries.ACTIONS.register(SendMessageAction.TYPE_ID, SendMessageAction::parse);
+    Registries.ACTIONS.register(DisplayTitleAction.TYPE_ID, DisplayTitleAction::parse);
     Registries.ACTIONS.register(CloseSessionAction.TYPE_ID, CloseSessionAction::parse);
   }
 }

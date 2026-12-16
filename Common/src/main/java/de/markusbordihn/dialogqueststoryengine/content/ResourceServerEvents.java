@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.content;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentLoader;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentLoader;
+import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentLoader;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentLoader;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentLoader;
 import java.util.function.Consumer;
@@ -41,6 +42,7 @@ public final class ResourceServerEvents {
     registrar.accept(new QuestContentLoader());
     registrar.accept(new InteractiveStoryContentLoader());
     registrar.accept(new InteractionContentLoader());
+    registrar.accept(new MarkerContentLoader());
     registrar.accept(new ValidationReloadListener());
   }
 }

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "event": "on_player_join",
+  "binding": {"kind": "player"},
+  "once": true,
+  "conditions": [
+    {"type": "dqse:fact_equals", "scope": "player", "fact": "dqse_test.enabled", "value": true}
+  ],
+  "actions": [
+    {
+      "type": "dqse:display_title",
+      "title_key": "test.join.title",
+      "subtitle_key": "test.join.subtitle"
+    },
+    {"type": "dqse:send_message", "message": "Welcome {player}! Test content is active."}
+  ]
+}

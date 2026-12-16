@@ -1,5 +1,5 @@
 {
-  "story.dqse_example.builtin_intro.title": "Willkommen bei DQSE",
+  "story.dqse_example.builtin_intro.title": "Willkommen bei der Dialog, Quest and Story Engine",
   "story.dqse_example.builtin_intro.page_1": "Die Dialog, Quest and Story Engine ist bereit.",
   "story.dqse_example.builtin_intro.page_2": "Erstelle eigene Story-Einträge in deinem Resource Pack unter assets/<namespace>/dqse/story_entries/.",
   "example.villager.name": "Dorfbewohner",
@@ -27,5 +27,10 @@
   "example.dialog.gatekeeper.checkpoint.text": "Ein gültiger Schein. Vermerkt. Komm wieder, wenn du eintreten möchtest.",
   "example.dialog.gatekeeper.checkpoint.choice.ok": "Verstanden.",
   "example.dialog.gatekeeper.inside.text": "Willkommen drinnen. Genieße deinen Aufenthalt.",
-  "example.dialog.gatekeeper.inside.choice.done": "Danke."
+  "example.dialog.gatekeeper.inside.choice.done": "Danke.",
+  "example.quest.explorer_quest.title": "Entdecker",
+  "example.quest.explorer_quest.description": "Reise zum Weltspawn-Bereich.",
+  "example.quest.explorer_quest.completed_title": "Bereich erkundet!",
+  "example.quest.explorer_quest.completed_subtitle": "Du hast den Weltspawn erreicht.",
+  "example.marker.oak_log_delivery.status": "möchte {current} von {required} Eichenstämmen"
 }

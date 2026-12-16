@@ -42,4 +42,10 @@ public class QuestCatalogGameTest {
     QuestCatalogGameTestHelper.progressWithoutDisplayChangeSkipsCatalogUpsert(helper);
     helper.succeed();
   }
+
+  @GameTest(template = "dialog_quest_and_story_engine:gametest.3x3x3")
+  public void factChangeShowsAndHidesCatalogEntry(GameTestHelper helper) {
+    QuestCatalogGameTestHelper.factChangeShowsAndHidesCatalogEntry(helper);
+    helper.succeed();
+  }
 }

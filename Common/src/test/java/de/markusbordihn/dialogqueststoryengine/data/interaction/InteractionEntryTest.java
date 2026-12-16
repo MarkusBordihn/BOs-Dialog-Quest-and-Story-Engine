@@ -23,8 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataSet;
+import io.netty.buffer.Unpooled;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +62,13 @@ class InteractionEntryTest {
     assertEquals(InteractionEventType.ON_BLOCK_INTERACT, entry.eventType());
     assertEquals(TargetKind.BLOCK, entry.targetKind());
     assertEquals(position, entry.blockPos());
+  }
+
+  @Test
+  void resolveEventTypeMapsOpenHolopadToHolopadUse() {
+    assertEquals(
+        InteractionEventType.ON_HOLOPAD_USE,
+        InteractionEntry.resolveEventType(TargetKind.BLOCK, InteractionType.OPEN_HOLOPAD));
   }
 
   @Test
@@ -97,6 +107,99 @@ class InteractionEntryTest {
             TARGET_ID, position, TargetKind.BLOCK, InteractionType.RIGHT_CLICK, "Door", OVERWORLD);
 
     assertEquals(true, entry.toString().contains(position.toShortString()));
+  }
+
+  @Test
+  void nbtRoundTripPreservesDefinitionId() {
+    ResourceLocation definitionId = new ResourceLocation("test", "interaction_a");
+    InteractionEntry entry =
+        new InteractionEntry(
+            InteractionSource.DATAPACK,
+            InteractionEventType.ON_ENTITY_INTERACT,
+            TARGET_ID,
+            TargetKind.ENTITY,
+            InteractionType.RIGHT_CLICK,
+            "NPC",
+            OVERWORLD,
+            null,
+            new ActionDataSet(),
+            false,
+            definitionId);
+
+    InteractionEntry restored = InteractionEntry.load(entry.save());
+
+    assertEquals(definitionId, restored.definitionId());
+  }
+
+  @Test
+  void nbtRoundTripKeepsMissingDefinitionIdNull() {
+    InteractionEntry entry =
+        InteractionEntry.forEntityInteract(
+            TARGET_ID, InteractionType.RIGHT_CLICK, "NPC", OVERWORLD);
+
+    InteractionEntry restored = InteractionEntry.load(entry.save());
+
+    assertNull(restored.definitionId());
+  }
+
+  @Test
+  void bufferRoundTripPreservesDefinitionId() {
+    ResourceLocation definitionId = new ResourceLocation("test", "interaction_b");
+    InteractionEntry entry =
+        new InteractionEntry(
+            InteractionSource.DATAPACK,
+            InteractionEventType.ON_BLOCK_INTERACT,
+            TARGET_ID,
+            TargetKind.BLOCK,
+            InteractionType.RIGHT_CLICK,
+            "Chest",
+            OVERWORLD,
+            new BlockPos(1, 64, 1),
+            new ActionDataSet(),
+            true,
+            definitionId);
+
+    FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    entry.writeToBuffer(buffer);
+    InteractionEntry restored = InteractionEntry.readFromBuffer(buffer);
+
+    assertEquals(definitionId, restored.definitionId());
+    assertEquals(true, restored.cancelDefaultAction());
+  }
+
+  @Test
+  void bufferRoundTripKeepsMissingDefinitionIdNull() {
+    InteractionEntry entry =
+        InteractionEntry.forEntityInteract(
+            TARGET_ID, InteractionType.RIGHT_CLICK, "NPC", OVERWORLD);
+
+    FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    entry.writeToBuffer(buffer);
+    InteractionEntry restored = InteractionEntry.readFromBuffer(buffer);
+
+    assertNull(restored.definitionId());
+  }
+
+  @Test
+  void withEditsPreservesDefinitionId() {
+    ResourceLocation definitionId = new ResourceLocation("test", "interaction_c");
+    InteractionEntry entry =
+        new InteractionEntry(
+            InteractionSource.DATAPACK,
+            InteractionEventType.ON_ENTITY_INTERACT,
+            TARGET_ID,
+            TargetKind.ENTITY,
+            InteractionType.RIGHT_CLICK,
+            "NPC",
+            OVERWORLD,
+            null,
+            new ActionDataSet(),
+            false,
+            definitionId);
+
+    InteractionEntry edited = entry.withEdits(InteractionType.RIGHT_CLICK, "Renamed NPC");
+
+    assertEquals(definitionId, edited.definitionId());
   }
 
   @Test

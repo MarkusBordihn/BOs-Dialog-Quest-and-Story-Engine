@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.network.message;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.interaction.ActionDiagnostics;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
@@ -32,19 +33,22 @@ import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public record SaveInteractionMessage(InteractionEntry entry) implements NetworkMessageRecord {
+public record SaveInteractionMessage(InteractionEventType previousEventType, InteractionEntry entry)
+    implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
       ResourceLocation.tryParse(Constants.MOD_ID + ":save_interaction");
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   public static SaveInteractionMessage create(FriendlyByteBuf buffer) {
+    InteractionEventType previousEventType = buffer.readEnum(InteractionEventType.class);
     InteractionEntry entry = InteractionEntry.readFromBuffer(buffer);
-    return new SaveInteractionMessage(entry);
+    return new SaveInteractionMessage(previousEventType, entry);
   }
 
   @Override
   public void write(FriendlyByteBuf buffer) {
+    buffer.writeEnum(this.previousEventType);
     this.entry.writeToBuffer(buffer);
   }
 
@@ -60,12 +64,11 @@ public record SaveInteractionMessage(InteractionEntry entry) implements NetworkM
       return;
     }
     InteractionSavedData data = InteractionSavedData.get(serverPlayer.server);
-    data.unregister(this.entry.targetId(), this.entry.eventType());
-    data.register(this.entry);
-    ActionDiagnostics.clear(this.entry.targetId());
+    InteractionEntry savedEntry = data.replace(this.previousEventType, this.entry);
+    ActionDiagnostics.clear(savedEntry.targetId());
     serverPlayer.sendSystemMessage(
-        Component.literal("✔ Saved interaction '" + this.entry.label() + "'.")
+        Component.literal("✔ Saved interaction '" + savedEntry.label() + "'.")
             .withStyle(ChatFormatting.GREEN));
-    log.info("Player {} saved interaction: {}", serverPlayer.getName().getString(), this.entry);
+    log.info("Player {} saved interaction: {}", serverPlayer.getName().getString(), savedEntry);
   }
 }

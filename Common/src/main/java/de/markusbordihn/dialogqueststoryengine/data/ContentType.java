@@ -23,6 +23,7 @@ public enum ContentType {
   DIALOG(1),
   INTERACTION(1),
   INTERACTIVE_STORY(1),
+  MARKER(1),
   QUEST(1),
   STORY_ENTRY(1),
   THEME(1);

@@ -116,13 +116,27 @@ class QuestStepValidatorTest {
   }
 
   @Test
-  void reservedLocationStepTypeIsReportedAsUnsupported() {
-    installQuest(step("goto", "dqse:location", ""));
+  void validLocationStepProducesNoIssues() {
+    installQuest(
+        step(
+            "reach_ruins",
+            "dqse:location",
+            "\"dimension\": \"minecraft:overworld\","
+                + " \"x\": 120, \"y\": 64, \"z\": -340, \"radius\": 5"));
 
     List<ContentIssue> issues = new QuestStepValidator().validate();
 
-    assertEquals(1, issues.size());
-    assertEquals(IssueCode.UNSUPPORTED_STEP_TYPE, issues.get(0).code());
+    assertTrue(issues.isEmpty(), () -> "Unexpected issues: " + issues);
+  }
+
+  @Test
+  void incompleteLocationStepReportsMissingFields() {
+    installQuest(step("reach_ruins", "dqse:location", ""));
+
+    List<ContentIssue> issues = new QuestStepValidator().validate();
+
+    assertEquals(4, issues.size());
+    assertTrue(issues.stream().allMatch(issue -> issue.code() == IssueCode.MISSING_FIELD));
   }
 
   @Test

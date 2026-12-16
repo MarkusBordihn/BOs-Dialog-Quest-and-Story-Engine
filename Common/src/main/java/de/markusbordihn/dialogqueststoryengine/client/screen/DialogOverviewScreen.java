@@ -25,8 +25,7 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Bread
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ColumnListPanel;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScaledText;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
-import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogClientRegistry;
-import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.editor.DialogSummary;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -61,7 +60,7 @@ public class DialogOverviewScreen extends BaseScreen {
 
   @Override
   protected void addWidgets() {
-    ColumnListPanel<DialogDefinition> table =
+    ColumnListPanel<DialogSummary> table =
         new ColumnListPanel<>(0, 0, this.getInnerWidth(), this.getInnerHeight());
     table.addColumn("column.id", 0.5f);
     table.addColumn("column.start_node", 0.3f);
@@ -69,19 +68,16 @@ public class DialogOverviewScreen extends BaseScreen {
     table.setEntryHeight(20);
     table.setEntryRenderer(this::renderEntry);
     table.setOnSelect(
-        definition -> ClientCommandSender.send("dqse dialog open " + definition.id()));
-    table.setSearchable(definition -> definition.id() + " " + definition.startNode());
-    table.setItems(
-        DialogClientRegistry.ids().stream()
-            .map(id -> DialogClientRegistry.get(id).orElseThrow())
-            .toList());
+        summary -> ClientCommandSender.send("dqse dialog open " + summary.id()));
+    table.setSearchable(summary -> summary.id() + " " + summary.startNode());
+    table.setItems(EditorContentClientData.dialogs());
     this.addWidget(table);
   }
 
   private void renderEntry(
       GuiGraphics graphics,
       Font font,
-      DialogDefinition definition,
+      DialogSummary summary,
       int index,
       int x,
       int y,
@@ -93,7 +89,7 @@ public class DialogOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        definition.id().toString(),
+        summary.id().toString(),
         x + columnOffsets[0],
         y + 3,
         palette.onSurface(),
@@ -101,7 +97,7 @@ public class DialogOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        definition.startNode(),
+        summary.startNode(),
         x + columnOffsets[1],
         y + 3,
         palette.onSurfaceLow(),
@@ -109,7 +105,7 @@ public class DialogOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        String.valueOf(definition.nodes().size()),
+        String.valueOf(summary.nodeCount()),
         x + columnOffsets[2],
         y + 3,
         palette.onSurfaceLow(),

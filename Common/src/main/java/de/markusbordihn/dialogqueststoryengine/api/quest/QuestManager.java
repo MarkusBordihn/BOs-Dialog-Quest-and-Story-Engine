@@ -27,9 +27,16 @@ import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestTrackingServic
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgress;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+/**
+ * Quest owners are identified by UUID and do not have to be players: any entity UUID (e.g. an NPC
+ * with an internal levelling quest) can own quests, as long as its state was loaded via {@link
+ * PlayerStateService#onPlayerDataLoaded}. Player-only concerns (tracking, reward claiming, chat
+ * feedback, client sync) require the {@link ServerPlayer} overloads.
+ */
 public final class QuestManager {
 
   private QuestManager() {}
@@ -38,18 +45,42 @@ public final class QuestManager {
     return QuestService.startQuest(player, questId);
   }
 
+  public static Optional<QuestChangeResult> start(UUID questOwnerId, ResourceLocation questId) {
+    return QuestService.startQuest(questOwnerId, questId);
+  }
+
   public static Optional<QuestChangeResult> complete(
       ServerPlayer player, ResourceLocation questId) {
     return QuestService.completeQuest(player, questId);
+  }
+
+  public static Optional<QuestChangeResult> complete(
+      UUID questOwnerId, ResourceLocation questId) {
+    return QuestService.completeQuest(questOwnerId, questId);
   }
 
   public static Optional<QuestChangeResult> fail(ServerPlayer player, ResourceLocation questId) {
     return QuestService.failQuest(player.getUUID(), questId);
   }
 
+  public static Optional<QuestChangeResult> fail(UUID questOwnerId, ResourceLocation questId) {
+    return QuestService.failQuest(questOwnerId, questId);
+  }
+
   public static Optional<QuestChangeResult> progressStep(
       ServerPlayer player, ResourceLocation questId, String stepId, int amount) {
     return QuestService.progressStep(player.getUUID(), questId, stepId, amount);
+  }
+
+  public static Optional<QuestChangeResult> progressStep(
+      UUID questOwnerId, ResourceLocation questId, String stepId, int amount) {
+    return QuestService.progressStep(questOwnerId, questId, stepId, amount);
+  }
+
+  public static Optional<QuestProgress> questProgress(
+      UUID questOwnerId, ResourceLocation questId) {
+    return PlayerStateService.get(questOwnerId)
+        .map(playerState -> playerState.getQuest(questId));
   }
 
   public static Optional<QuestChangeResult> changeStatus(

@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 public final class BlockUUID {
@@ -30,8 +31,12 @@ public final class BlockUUID {
   private BlockUUID() {}
 
   public static UUID fromBlockPos(ResourceKey<Level> dimension, BlockPos blockPos) {
+    return fromBlockPos(dimension.location(), blockPos);
+  }
+
+  public static UUID fromBlockPos(ResourceLocation dimension, BlockPos blockPos) {
     String key =
-        dimension.location()
+        dimension
             + ":"
             + blockPos.getX()
             + ","

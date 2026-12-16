@@ -31,11 +31,16 @@ public final class FeedbackConfig extends Config {
 
       quest_chat_feedback: When true, quest starts, step progress, completion and failure are
         announced to the player in chat. (default: true)
+      interaction_debug_feedback: When true, every interaction dispatch sends a debug summary to
+        players with permission level 2 or higher in chat. (default: false)
       """;
   private static final String KEY_QUEST_CHAT_FEEDBACK = "quest_chat_feedback";
+  private static final String KEY_INTERACTION_DEBUG_FEEDBACK = "interaction_debug_feedback";
   private static final boolean DEFAULT_QUEST_CHAT_FEEDBACK = true;
+  private static final boolean DEFAULT_INTERACTION_DEBUG_FEEDBACK = false;
 
   private static volatile boolean questChatFeedback = DEFAULT_QUEST_CHAT_FEEDBACK;
+  private static volatile boolean interactionDebugFeedback = DEFAULT_INTERACTION_DEBUG_FEEDBACK;
 
   private FeedbackConfig() {}
 
@@ -44,16 +49,28 @@ public final class FeedbackConfig extends Config {
     Properties properties = readConfigFile(configFile);
     Properties unmodifiedProperties = (Properties) properties.clone();
 
-    configure(parseConfigValue(properties, KEY_QUEST_CHAT_FEEDBACK, DEFAULT_QUEST_CHAT_FEEDBACK));
+    configure(
+        parseConfigValue(properties, KEY_QUEST_CHAT_FEEDBACK, DEFAULT_QUEST_CHAT_FEEDBACK),
+        parseConfigValue(
+            properties, KEY_INTERACTION_DEBUG_FEEDBACK, DEFAULT_INTERACTION_DEBUG_FEEDBACK));
 
     updateConfigFileIfChanged(configFile, CONFIG_HEADER, properties, unmodifiedProperties);
   }
 
   public static void configure(boolean questChatFeedback) {
+    configure(questChatFeedback, interactionDebugFeedback);
+  }
+
+  public static void configure(boolean questChatFeedback, boolean interactionDebugFeedback) {
     FeedbackConfig.questChatFeedback = questChatFeedback;
+    FeedbackConfig.interactionDebugFeedback = interactionDebugFeedback;
   }
 
   public static boolean isQuestChatFeedback() {
     return questChatFeedback;
+  }
+
+  public static boolean isInteractionDebugFeedback() {
+    return interactionDebugFeedback;
   }
 }

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "item": "minecraft:oak_log",
+  "target": {
+    "kind": "entity_type",
+    "entity_type": "minecraft:villager"
+  },
+  "appearance": {
+    "offset": {"y": 0.9},
+    "scale": 0.5,
+    "alpha": 0.5,
+    "tint": "#35E0D5",
+    "billboard": true,
+    "bob": true
+  },
+  "status": {
+    "text_key": "example.marker.oak_log_delivery.status",
+    "quest": "dqse_example:first_quest",
+    "step": "collect_item"
+  },
+  "conditions": [
+    {
+      "type": "dqse:quest_state",
+      "quest": "dqse_example:first_quest",
+      "state": "active"
+    }
+  ]
+}

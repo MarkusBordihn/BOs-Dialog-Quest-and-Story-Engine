@@ -20,8 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.interaction;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.config.FeedbackConfig;
+import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionSource;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.interaction.handler.BlockInteractHandler;
 import de.markusbordihn.dialogqueststoryengine.interaction.handler.EntityInteractHandler;
 import de.markusbordihn.dialogqueststoryengine.interaction.handler.StepOnInteractHandler;
@@ -75,22 +79,45 @@ public final class InteractionRegistry {
         entry.label(),
         entry.targetId(),
         player.getName().getString());
-    String positionInfo = entry.blockPos() != null ? " at " + entry.blockPos().toShortString() : "";
-    player.sendSystemMessage(
-        Component.literal(
-                "\u25B6 "
-                    + entry.eventType().resourceLocation().getPath()
-                    + " | "
-                    + entry.targetKind()
-                    + " '"
-                    + entry.label()
-                    + "'"
-                    + positionInfo)
-            .withStyle(ChatFormatting.GOLD));
-    player.sendSystemMessage(
-        Component.literal("  UUID: " + entry.targetId()).withStyle(ChatFormatting.DARK_GRAY));
+    if (FeedbackConfig.isInteractionDebugFeedback() && player.hasPermissions(2)) {
+      String positionInfo =
+          entry.blockPos() != null ? " at " + entry.blockPos().toShortString() : "";
+      player.sendSystemMessage(
+          Component.literal(
+                  "\u25B6 "
+                      + entry.eventType().resourceLocation().getPath()
+                      + " | "
+                      + entry.targetKind()
+                      + " '"
+                      + entry.label()
+                      + "'"
+                      + positionInfo)
+              .withStyle(ChatFormatting.GOLD));
+      player.sendSystemMessage(
+          Component.literal("  UUID: " + entry.targetId()).withStyle(ChatFormatting.DARK_GRAY));
+    }
     Registries.INTERACTIONS
         .get(entry.eventType().resourceLocation())
         .ifPresent(handler -> handler.handle(context));
+    executeDatapackDefinition(entry, player);
+  }
+
+  private static void executeDatapackDefinition(InteractionEntry entry, ServerPlayer player) {
+    if (entry.source() != InteractionSource.DATAPACK || entry.definitionId() == null) {
+      return;
+    }
+
+    Optional<InteractionDefinition> definition =
+        InteractionContentRegistry.get(entry.definitionId());
+    if (definition.isEmpty()) {
+      log.warn(
+          "{} Interaction definition {} no longer exists - skipping actions for {}",
+          Constants.LOG_PREFIX,
+          entry.definitionId(),
+          player.getName().getString());
+      return;
+    }
+
+    InteractionDefinitionExecutor.execute(definition.get(), player, player.server);
   }
 }
