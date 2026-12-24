@@ -21,7 +21,9 @@ package de.markusbordihn.dialogqueststoryengine.validation;
 
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
@@ -29,7 +31,10 @@ import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryChoice;
+import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.AdvanceQuestStepAction;
@@ -37,7 +42,6 @@ import de.markusbordihn.dialogqueststoryengine.logic.action.types.CompleteQuestA
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.FailQuestAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.StartQuestAction;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
-import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.QuestStateCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.QuestStepStateCondition;
 import de.markusbordihn.dialogqueststoryengine.registry.ContentValidator;
@@ -58,13 +62,19 @@ public class QuestReferenceValidator implements ContentValidator {
   @Override
   public List<ContentIssue> validate() {
     return validateContent(
-        QuestContentRegistry.all(), DialogContentRegistry.all(), InteractionContentRegistry.all());
+        QuestContentRegistry.all(),
+        DialogContentRegistry.all(),
+        InteractionContentRegistry.all(),
+        MarkerContentRegistry.all(),
+        InteractiveStoryContentRegistry.all());
   }
 
   public static List<ContentIssue> validateContent(
       Collection<QuestDefinition> quests,
       Collection<DialogDefinition> dialogs,
-      Collection<InteractionDefinition> interactions) {
+      Collection<InteractionDefinition> interactions,
+      Collection<MarkerDefinition> markers,
+      Collection<InteractiveStoryDefinition> interactiveStories) {
     Map<ResourceLocation, QuestDefinition> questsById = new LinkedHashMap<>();
     quests.forEach(definition -> questsById.put(definition.id(), definition));
 
@@ -85,8 +95,6 @@ public class QuestReferenceValidator implements ContentValidator {
           String fieldPath = "nodes." + node.id() + ".choices." + choice.id();
           checkActions(
               choice.actions(), questsById, ContentType.DIALOG, dialog.id(), fieldPath, issues);
-          checkCondition(
-              choice.conditions(), questsById, ContentType.DIALOG, dialog.id(), fieldPath, issues);
         }
       }
     }
@@ -99,14 +107,34 @@ public class QuestReferenceValidator implements ContentValidator {
           interaction.id(),
           "actions",
           issues);
-      checkCondition(
-          interaction.conditions(),
-          questsById,
-          ContentType.INTERACTION,
-          interaction.id(),
-          "conditions",
-          issues);
     }
+
+    for (InteractiveStoryDefinition story : interactiveStories) {
+      checkActions(
+          story.onOpen(),
+          questsById,
+          ContentType.INTERACTIVE_STORY,
+          story.id(),
+          "on_open",
+          issues);
+      for (InteractiveStoryChoice choice : story.choices()) {
+        checkActions(
+            choice.actions(),
+            questsById,
+            ContentType.INTERACTIVE_STORY,
+            story.id(),
+            "choices." + choice.id(),
+            issues);
+      }
+    }
+
+    ContentConditions.ConditionVisitor visitor =
+        (condition, contentType, contentId, fieldPath) ->
+            checkCondition(condition, questsById, contentType, contentId, fieldPath, issues);
+    ContentConditions.visitDialogs(dialogs, visitor);
+    ContentConditions.visitInteractions(interactions, visitor);
+    ContentConditions.visitMarkers(markers, visitor);
+    ContentConditions.visitInteractiveStories(interactiveStories, visitor);
     return issues;
   }
 
@@ -147,13 +175,6 @@ public class QuestReferenceValidator implements ContentValidator {
       ResourceLocation contentId,
       String fieldPath,
       List<ContentIssue> issues) {
-    if (condition instanceof ConditionGroup group) {
-      for (Condition member : group.members()) {
-        checkCondition(member, questsById, contentType, contentId, fieldPath, issues);
-      }
-      return;
-    }
-
     if (condition instanceof QuestStateCondition questStateCondition) {
       checkQuestReference(
           questStateCondition.questId(), questsById, contentType, contentId, fieldPath, issues);

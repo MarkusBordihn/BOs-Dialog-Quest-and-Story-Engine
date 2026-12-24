@@ -21,12 +21,15 @@ package de.markusbordihn.dialogqueststoryengine.server;
 
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.editor.DialogSummary;
 import de.markusbordihn.dialogqueststoryengine.data.editor.QuestSummary;
+import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.EditorContentMessage;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class EditorContentSync {
@@ -44,7 +47,13 @@ public final class EditorContentSync {
             .map(QuestSummary::of)
             .sorted(Comparator.comparing(QuestSummary::id))
             .toList();
-    for (EditorContentMessage message : EditorContentMessage.paged(dialogs, quests)) {
+    List<ResourceLocation> interactiveStories =
+        InteractiveStoryContentRegistry.all().stream()
+            .map(InteractiveStoryDefinition::id)
+            .sorted()
+            .toList();
+    for (EditorContentMessage message :
+        EditorContentMessage.paged(dialogs, quests, interactiveStories)) {
       NetworkHandlerManager.sendToPlayer(player, message);
     }
   }

@@ -36,6 +36,15 @@ class DialogScreenClientTest extends ClientTestBase {
   private static final String OBJECT_FACT = "dqse_test.object_known";
   private static final String LEARN_OBJECT_CHOICE = "[object] Learn the object fact";
   private static final String OBJECT_GATED_CHOICE = "[object] Visible through the object form";
+  private static final String MEMORY_FACT = "dqse_test.memory_unlocked";
+  private static final String LOCKED_CHOICE = "[locked] Open the vault";
+  private static final String LOCKED_CHOICE_WITH_REASON = LOCKED_CHOICE + " (needs the key)";
+  private static final String HIDDEN_CHOICE = "[hidden] Secret vault entrance";
+  private static final String UNLOCK_CHOICE = "[memory] Take the key";
+  private static final int THEME_CHOICES_X = 10;
+  private static final int THEME_CHOICES_WIDTH = 275;
+  private static final long TYPEWRITER_TICKS = 60;
+  private static final long RENDER_NOISE_PIXELS = 100;
 
   @Test
   @DisplayName("Guide dialog opens by command and its close choice ends the session")
@@ -109,10 +118,68 @@ class DialogScreenClientTest extends ClientTestBase {
     client.saveScreenshot("object_form_choice_visible");
   }
 
+  @Test
+  @DisplayName("Locked choice is disabled with its reason, hidden choice is absent until unlocked")
+  void lockedChoiceIsDisabledUntilUnlocked() {
+    client.runCommandSilently("dqse fact remove " + MEMORY_FACT);
+    client.runCommand(
+        "dqse dialog open dqse_test:memory",
+        Until.screenInstanceOf(DIALOG_SCREEN_CLASS),
+        Until.widgetPresent(By.text(LOCKED_CHOICE_WITH_REASON)));
+    client.assertState(
+        Until.not(Until.widgetEnabled(By.text(LOCKED_CHOICE_WITH_REASON))),
+        Until.not(Until.widgetPresent(By.text(HIDDEN_CHOICE))));
+    client.saveScreenshot("locked_choice");
+
+    clickDialogChoice(UNLOCK_CHOICE);
+
+    client.await(
+        Until.widgetEnabled(By.text(LOCKED_CHOICE)), Until.widgetEnabled(By.text(HIDDEN_CHOICE)));
+    client.saveScreenshot("unlocked_choice");
+  }
+
+  @Test
+  @DisplayName("Reloading data packs closes an open dialog with a notice, it can be opened again")
+  void reloadClosesTheOpenDialog() {
+    openGuideDialog();
+
+    awaitChatLine(
+        () -> runModCommand("dqse reload"),
+        "The session was closed because server content was reloaded.");
+
+    client.await(Until.noScreen());
+    openGuideDialog();
+    clickDialogChoice("Goodbye");
+    client.await(Until.noScreen());
+  }
+
+  @Test
+  @DisplayName("Space shows the full dialog text at once")
+  void spaceSkipsTheTypewriter() {
+    client.runCommandSilently("dqse fact remove " + SECRET_FACT);
+    openGuideDialog();
+    clickDialogChoice(LEARN_SECRET_CHOICE);
+    client.await(Until.widgetPresent(By.text(SECRET_ROOM_CHOICE)));
+    client.pressKey("space");
+    client.await(Until.ticksElapsed(2));
+    String completeText = client.retainFrame();
+    client.await(Until.ticksElapsed(TYPEWRITER_TICKS));
+    awaitBackToBaseline(completeText, ClientTestBase::changesSince, RENDER_NOISE_PIXELS);
+  }
+
+  @Test
+  @DisplayName("Dialog choices are placed in the choices area of the default dialog theme")
+  void dialogUsesTheLayoutOfItsTheme() {
+    openGuideDialog();
+
+    assertThemedWidgetPosition(By.text("Goodbye"), THEME_CHOICES_X, THEME_CHOICES_WIDTH);
+  }
+
   @AfterEach
   void forgetSecretAndEmptyInventory() {
     client.runCommandSilently("dqse fact remove " + SECRET_FACT);
     client.runCommandSilently("dqse fact remove " + OBJECT_FACT);
+    client.runCommandSilently("dqse fact remove " + MEMORY_FACT);
     client.clearInventory();
   }
 }

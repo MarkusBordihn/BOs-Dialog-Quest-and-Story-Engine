@@ -22,6 +22,8 @@ package de.markusbordihn.dialogqueststoryengine.data.interaction.content;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionalCandidate;
+import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 
 public record InteractionDefinition(
@@ -31,4 +33,21 @@ public record InteractionDefinition(
     InteractionBinding binding,
     ConditionGroup conditions,
     ActionList actions,
-    boolean once) {}
+    boolean once,
+    List<DialogEntry> dialogs) {
+
+  public InteractionDefinition {
+    dialogs = ConditionalCandidate.inEvaluationOrder(dialogs);
+  }
+
+  public InteractionDefinition(
+      ResourceLocation id,
+      int schema,
+      InteractionEventType event,
+      InteractionBinding binding,
+      ConditionGroup conditions,
+      ActionList actions,
+      boolean once) {
+    this(id, schema, event, binding, conditions, actions, once, List.of());
+  }
+}

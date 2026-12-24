@@ -26,10 +26,12 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.data.theme.Theme;
 import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeAnchor;
 import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeArea;
+import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeGrowth;
 import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeLayoutContract;
 import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeScaleLimits;
 import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeSprite;
@@ -56,6 +58,8 @@ public final class ThemeParser {
   public static final String FIELD_SPRITES = "sprites";
   public static final String FIELD_COLORS = "colors";
   public static final String FIELD_OPTIONS = "options";
+  public static final String FIELD_GROWTH = "growth";
+  public static final String FIELD_MAXIMUM_HEIGHT = "max_height";
 
   private ThemeParser() {}
 
@@ -124,7 +128,25 @@ public final class ThemeParser {
             areas,
             sprites,
             colors,
-            options);
+            options,
+            OptionalFieldReader.enumValue(
+                    jsonObject,
+                    FIELD_GROWTH,
+                    FIELD_GROWTH,
+                    ThemeGrowth.class,
+                    ContentType.THEME,
+                    id,
+                    filePath,
+                    issues)
+                .orElse(ThemeGrowth.NONE),
+            OptionalFieldReader.positiveInteger(
+                jsonObject,
+                FIELD_MAXIMUM_HEIGHT,
+                FIELD_MAXIMUM_HEIGHT,
+                ContentType.THEME,
+                id,
+                filePath,
+                issues));
 
     issues.addAll(provider.get().validate(theme, filePath));
 

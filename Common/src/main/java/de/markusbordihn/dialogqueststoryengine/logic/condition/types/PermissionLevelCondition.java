@@ -26,11 +26,12 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 
-public record PermissionLevelCondition(int level) implements Condition {
+public record PermissionLevelCondition(int level) implements WorldStateCondition {
 
   public static final ResourceLocation TYPE_ID =
       new ResourceLocation(Constants.MOD_NAMESPACE, "permission_level");

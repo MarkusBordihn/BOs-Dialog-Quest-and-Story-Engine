@@ -58,6 +58,7 @@
   "gui.dialog_quest_and_story_engine.confirm.delete_action.message": "Entfernt die Aktion und speichert sofort.",
   "gui.dialog_quest_and_story_engine.diagnostics.title": "Aktions-Fehler (neueste zuerst)",
   "gui.dialog_quest_and_story_engine.diagnostics.tooltip": "Einige Aktionen liefen nicht. Zum Ansehen klicken.",
+  "gui.dialog_quest_and_story_engine.dialog.choice_locked": "%s (%s)",
   "gui.dialog_quest_and_story_engine.search.placeholder": "Suchen...",
   "gui.dialog_quest_and_story_engine.button.edit": "Bearbeiten",
   "gui.dialog_quest_and_story_engine.button.update": "Aktualisieren",

@@ -30,6 +30,7 @@ import net.minecraft.resources.ResourceLocation;
 public enum ReferenceSource {
   NONE,
   STORY,
+  INTERACTIVE_STORY,
   DIALOG,
   QUEST,
   THEME,
@@ -42,6 +43,7 @@ public enum ReferenceSource {
   List<String> availableIds() {
     return switch (this) {
       case STORY -> sorted(StoryEntryClientRegistry.ids());
+      case INTERACTIVE_STORY -> sorted(EditorContentClientData.interactiveStories());
       case DIALOG ->
           EditorContentClientData.dialogs().stream().map(dialog -> dialog.id().toString()).toList();
       case QUEST ->

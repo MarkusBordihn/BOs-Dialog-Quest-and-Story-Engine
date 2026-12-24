@@ -20,7 +20,9 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorUtils;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 
 public class Widget {
 
@@ -176,6 +178,10 @@ public class Widget {
     int x = this.getX();
     int y = this.getY();
     return mouseX >= x && mouseX < x + this.width && mouseY >= y && mouseY < y + this.height;
+  }
+
+  public List<AbstractWidget> vanillaViews() {
+    return List.of();
   }
 
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}

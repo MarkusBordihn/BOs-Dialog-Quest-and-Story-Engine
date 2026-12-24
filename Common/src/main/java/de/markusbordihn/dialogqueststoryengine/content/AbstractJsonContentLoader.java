@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.content;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
@@ -29,11 +30,17 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.ContentParserGuard;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
+import java.io.IOException;
+import java.io.Reader;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -73,6 +80,7 @@ public abstract class AbstractJsonContentLoader<T> extends SimpleJsonResourceRel
       ProfilerFiller profiler) {
     ContentIssueTracker.clearFor(this.contentType());
     this.beforeLoad();
+    this.recordUnreadableFiles(jsonEntries.keySet(), resourceManager);
 
     Map<ResourceLocation, T> loaded = new LinkedHashMap<>();
     for (Map.Entry<ResourceLocation, JsonElement> fileEntry : jsonEntries.entrySet()) {
@@ -119,6 +127,35 @@ public abstract class AbstractJsonContentLoader<T> extends SimpleJsonResourceRel
         Constants.LOG_PREFIX,
         loaded.size(),
         loaded.size() == 1 ? this.contentName() : this.contentNamePlural());
+  }
+
+  private void recordUnreadableFiles(
+      Set<ResourceLocation> readFileIds, ResourceManager resourceManager) {
+    FileToIdConverter fileToIdConverter = FileToIdConverter.json(this.directory);
+    fileToIdConverter
+        .listMatchingResources(resourceManager)
+        .forEach(
+            (file, resource) -> {
+              ResourceLocation fileId = fileToIdConverter.fileToId(file);
+              if (!readFileIds.contains(fileId) && !isReadableJson(resource)) {
+                ContentIssueTracker.record(
+                    ContentIssue.of(
+                        IssueCode.JSON_PARSE_FAILED,
+                        this.contentType(),
+                        fileId,
+                        this.buildFilePath(fileId),
+                        null));
+              }
+            });
+  }
+
+  private static boolean isReadableJson(Resource resource) {
+    try (Reader reader = resource.openAsReader()) {
+      GsonHelper.fromJson(GSON, reader, JsonElement.class);
+      return true;
+    } catch (IOException | IllegalArgumentException | JsonParseException e) {
+      return false;
+    }
   }
 
   private String buildFilePath(ResourceLocation resourceLocation) {

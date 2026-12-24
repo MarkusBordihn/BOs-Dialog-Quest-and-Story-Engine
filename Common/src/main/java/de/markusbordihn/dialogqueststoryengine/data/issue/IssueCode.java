@@ -35,7 +35,7 @@ public enum IssueCode {
   INVALID_UUID(IssueSeverity.ERROR, "Value is not a valid UUID"),
   JSON_PARSE_FAILED(IssueSeverity.ERROR, "JSON could not be parsed"),
   MISSING_DIALOG_NODE(
-      IssueSeverity.ERROR, "Choice next field references a non-existent dialog node"),
+      IssueSeverity.ERROR, "Dialog references a node that does not exist"),
   MISSING_FIELD(IssueSeverity.ERROR, "Required field is missing"),
   MISSING_SCHEMA(IssueSeverity.ERROR, "Missing required 'schema' field"),
   MISSING_START_NODE(
@@ -45,6 +45,24 @@ public enum IssueCode {
   CIRCULAR_DIALOG_FLOW(
       IssueSeverity.WARNING, "Dialog graph contains a cycle reachable from start_node"),
   UNREACHABLE_DIALOG_NODE(IssueSeverity.WARNING, "Dialog node has no path from start_node"),
+  MISSING_DIALOG_FALLBACK(
+      IssueSeverity.WARNING, "Conditional dialog node can be entered without a fallback_next"),
+  UNREACHABLE_CANDIDATE(
+      IssueSeverity.WARNING, "Entry is never used because an unconditional entry comes first"),
+  DUPLICATE_PRIORITY(
+      IssueSeverity.WARNING, "Same priority is used more than once, list order decides"),
+  MISSING_DEFAULT_DIALOG(
+      IssueSeverity.WARNING, "Dialog list has no unconditional entry, so nothing may open"),
+  MEMORY_FACT_COLLISION(
+      IssueSeverity.ERROR, "Dialog memory key collides with another dialog - dialog skipped"),
+  UNKNOWN_DIALOG_REFERENCE(IssueSeverity.ERROR, "Referenced dialog does not exist"),
+  UNKNOWN_DIALOG_NODE_REFERENCE(
+      IssueSeverity.ERROR, "Referenced node does not exist in the referenced dialog"),
+  UNKNOWN_DIALOG_CHOICE_REFERENCE(
+      IssueSeverity.ERROR, "Referenced choice does not exist in the referenced dialog node"),
+  DIALOG_CHOICE_NOT_REMEMBERED(
+      IssueSeverity.WARNING, "Referenced choice is not 'once', so its selection is never stored"),
+  UNKNOWN_ADVANCEMENT_REFERENCE(IssueSeverity.ERROR, "Referenced advancement does not exist"),
   UNKNOWN_BINDING_KIND(IssueSeverity.ERROR, "Unknown interaction binding kind"),
   BINDING_EVENT_MISMATCH(IssueSeverity.ERROR, "Interaction event and binding kind do not match"),
   INVALID_COLOR(IssueSeverity.ERROR, "Invalid color value, expected #RRGGBB or #AARRGGBB"),

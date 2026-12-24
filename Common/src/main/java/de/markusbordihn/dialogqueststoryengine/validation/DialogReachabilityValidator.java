@@ -117,15 +117,10 @@ public final class DialogReachabilityValidator implements ContentValidator {
         continue;
       }
 
-      for (var choice : node.choices()) {
-        choice
-            .next()
-            .ifPresent(
-                nextId -> {
-                  if (!visited.contains(nextId) && nodes.containsKey(nextId)) {
-                    queue.add(nextId);
-                  }
-                });
+      for (String nextId : node.targetNodeIds()) {
+        if (!visited.contains(nextId) && nodes.containsKey(nextId)) {
+          queue.add(nextId);
+        }
       }
     }
 
@@ -142,20 +137,17 @@ public final class DialogReachabilityValidator implements ContentValidator {
 
     DialogNodeDefinition node = nodes.get(nodeId);
     if (node != null) {
-      for (var choice : node.choices()) {
-        if (choice.next().isPresent()) {
-          String nextId = choice.next().get();
-          if (!nodes.containsKey(nextId)) {
-            continue;
-          }
+      for (String nextId : node.targetNodeIds()) {
+        if (!nodes.containsKey(nextId)) {
+          continue;
+        }
 
-          if (!visited.contains(nextId)) {
-            if (this.dfsCycleDetect(nextId, nodes, visited, inStack)) {
-              return true;
-            }
-          } else if (inStack.contains(nextId)) {
+        if (!visited.contains(nextId)) {
+          if (this.dfsCycleDetect(nextId, nodes, visited, inStack)) {
             return true;
           }
+        } else if (inStack.contains(nextId)) {
+          return true;
         }
       }
     }

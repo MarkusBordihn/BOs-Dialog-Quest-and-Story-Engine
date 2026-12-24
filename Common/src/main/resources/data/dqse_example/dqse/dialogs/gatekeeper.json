@@ -1,14 +1,40 @@
 {
   "schema": 1,
   "start_node": "gate",
+  "presentation": {
+    "theme": "dungeon",
+    "portrait": "dqse_example:textures/gui/portrait/guard.png"
+  },
   "nodes": {
     "gate": {
       "speaker_key": "example.gatekeeper.name",
       "text_key": "example.dialog.gatekeeper.gate.text",
+      "variants": [
+        {
+          "text_key": "example.dialog.gatekeeper.gate.with_pass.text",
+          "conditions": [
+            {
+              "type": "dqse:fact_equals", "scope": "player", "fact": "example.gate_pass",
+              "value": true
+            }
+          ],
+          "priority": 1
+        },
+        {
+          "text_key": "example.dialog.gatekeeper.gate.returning.text",
+          "conditions": [
+            {
+              "type": "dqse:dialog_node_visited", "dialog": "dqse_example:gatekeeper",
+              "node": "gate"
+            }
+          ]
+        }
+      ],
       "choices": [
         {
           "id": "show_pass",
           "label_key": "example.dialog.gatekeeper.gate.choice.show_pass",
+          "once": true,
           "actions": [
             {"type": "dqse:set_fact", "scope": "player", "fact": "example.gate_pass", "value": true}
           ],
@@ -17,6 +43,8 @@
         {
           "id": "enter",
           "label_key": "example.dialog.gatekeeper.gate.choice.enter",
+          "unavailable": "lock",
+          "unavailable_reason_key": "example.dialog.gatekeeper.gate.choice.enter.locked",
           "conditions": [
             {
               "type": "dqse:fact_equals", "scope": "player", "fact": "example.gate_pass",

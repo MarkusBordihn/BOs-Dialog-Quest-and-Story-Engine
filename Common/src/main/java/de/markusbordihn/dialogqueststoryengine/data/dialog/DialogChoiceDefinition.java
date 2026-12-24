@@ -31,8 +31,32 @@ public record DialogChoiceDefinition(
     ActionList actions,
     Optional<String> next,
     boolean close,
-    boolean once)
+    boolean once,
+    Optional<String> fallbackNext,
+    Optional<UnavailableChoiceMode> unavailable,
+    Optional<String> unavailableReasonKey)
     implements ChoiceDefinition {
+
+  public DialogChoiceDefinition(
+      String id,
+      String labelKey,
+      ConditionGroup conditions,
+      ActionList actions,
+      Optional<String> next,
+      boolean close,
+      boolean once) {
+    this(
+        id,
+        labelKey,
+        conditions,
+        actions,
+        next,
+        close,
+        once,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty());
+  }
 
   public DialogChoiceDefinition(
       String id,

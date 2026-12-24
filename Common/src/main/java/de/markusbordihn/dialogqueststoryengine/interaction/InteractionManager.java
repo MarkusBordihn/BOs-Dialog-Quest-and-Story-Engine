@@ -49,6 +49,15 @@ public final class InteractionManager {
     return API_STORE.unregister(targetId, eventType);
   }
 
+  public static List<InteractionEntry> allEntries(MinecraftServer server) {
+    return Stream.of(
+            InteractionSavedData.get(server).getAllEntries(),
+            DATAPACK_STORE.getAllEntries(),
+            API_STORE.getAllEntries())
+        .flatMap(List::stream)
+        .toList();
+  }
+
   public static List<InteractionEntry> allForTarget(MinecraftServer server, UUID targetId) {
     return Stream.of(
             InteractionSavedData.get(server).getInteractionsForTarget(targetId),

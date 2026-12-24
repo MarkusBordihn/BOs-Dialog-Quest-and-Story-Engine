@@ -69,9 +69,6 @@ public final class BuiltinFallbackThemes {
         logicalHeight,
         ThemeScaleLimits.DEFAULT,
         ThemeAnchor.CENTER,
-        areas,
-        Map.of(),
-        Map.of(),
-        Map.of());
+        areas);
   }
 }

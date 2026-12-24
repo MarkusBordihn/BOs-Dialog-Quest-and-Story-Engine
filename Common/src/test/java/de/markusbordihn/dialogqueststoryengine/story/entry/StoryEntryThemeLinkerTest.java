@@ -82,10 +82,7 @@ class StoryEntryThemeLinkerTest {
         ThemeAnchor.CENTER,
         Map.of(
             "text", new ThemeArea(24, 44, 272, 78),
-            "choices", new ThemeArea(60, 128, 200, 62)),
-        Map.of(),
-        Map.of(),
-        Map.of());
+            "choices", new ThemeArea(60, 128, 200, 62)));
   }
 
   private static Theme buildDialogTheme(ResourceLocation id) {
@@ -100,10 +97,7 @@ class StoryEntryThemeLinkerTest {
         ThemeAnchor.CENTER,
         Map.of(
             "text", new ThemeArea(76, 156, 343, 30),
-            "choices", new ThemeArea(16, 190, 395, 40)),
-        Map.of(),
-        Map.of(),
-        Map.of());
+            "choices", new ThemeArea(16, 190, 395, 40)));
   }
 
   @BeforeEach

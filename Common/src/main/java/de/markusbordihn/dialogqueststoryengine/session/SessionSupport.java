@@ -82,6 +82,27 @@ final class SessionSupport {
             Optional.empty()));
   }
 
+  static void recordTrace(
+      ServerPlayer player,
+      UUID sessionId,
+      ResourceLocation contentId,
+      TraceEventType eventType,
+      ConditionResult conditionResult,
+      String detail) {
+    ExecutionTraceService.record(
+        player.getUUID(),
+        new ExecutionTraceEntry(
+            System.currentTimeMillis(),
+            sessionId,
+            contentId,
+            eventType,
+            conditionResult,
+            List.of(),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.of(detail)));
+  }
+
   static List<String> filterAllowedChoiceIds(
       List<? extends ChoiceDefinition> choices, ConditionContext conditionContext) {
     List<String> allowed = new ArrayList<>();

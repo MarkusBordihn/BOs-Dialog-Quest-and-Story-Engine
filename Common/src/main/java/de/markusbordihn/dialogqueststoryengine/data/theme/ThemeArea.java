@@ -38,4 +38,11 @@ public record ThemeArea(int x, int y, int width, int height) {
   public int bottom() {
     return this.y + this.height;
   }
+
+  public boolean contains(double pointX, double pointY) {
+    return pointX >= this.x
+        && pointX < this.right()
+        && pointY >= this.y
+        && pointY < this.bottom();
+  }
 }

@@ -157,7 +157,8 @@ class BundledTestContentSimulationTest {
   @Test
   void allBundledTestQuestReferencesResolve() {
     assertTrue(
-        QuestReferenceValidator.validateContent(loadQuests(), loadDialogs(), loadInteractions())
+        QuestReferenceValidator.validateContent(
+                loadQuests(), loadDialogs(), loadInteractions(), List.of(), List.of())
             .isEmpty());
   }
 }

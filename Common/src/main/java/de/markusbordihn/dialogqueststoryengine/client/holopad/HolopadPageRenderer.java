@@ -27,19 +27,16 @@ import net.minecraft.util.FormattedCharSequence;
 
 public final class HolopadPageRenderer {
 
-  static final int LINE_SPACING = 2;
-
   private HolopadPageRenderer() {}
 
   public static List<List<String>> paginate(
-      Component text, Font font, int areaWidth, int areaHeight) {
+      Component text, Font font, int areaWidth, int linesPerPage) {
     List<FormattedCharSequence> wrapped = font.split(text, areaWidth);
     List<String> lines = new ArrayList<>(wrapped.size());
     for (FormattedCharSequence sequence : wrapped) {
       lines.add(FormattedCharSequence.EMPTY.equals(sequence) ? "" : extractString(font, sequence));
     }
 
-    int linesPerPage = Math.max(1, areaHeight / (font.lineHeight + LINE_SPACING));
     return paginateLines(lines, linesPerPage);
   }
 

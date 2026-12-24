@@ -22,9 +22,16 @@ package de.markusbordihn.dialogqueststoryengine.network.message.session;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDisplayEntry;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogMood;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogSizing;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogStyle;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogThemeReference;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -34,6 +41,19 @@ class DialogSessionPacketTest {
 
   private static final UUID SESSION_ID = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
   private static final ResourceLocation DIALOG_ID = new ResourceLocation("test", "greet");
+  private static final DialogPresentation PRESENTATION =
+      new DialogPresentation(
+          Optional.of(DialogThemeReference.standard(DialogStyle.ORNATE)),
+          Optional.of(new ResourceLocation("test", "background.png")),
+          Optional.of(new ResourceLocation("test", "portrait.png")),
+          Optional.of(new ResourceLocation("test", "scene.png")),
+          Optional.of(DialogMood.HAPPY),
+          Optional.of(DialogSizing.FIXED),
+          Optional.of(200),
+          Optional.of(false));
+  private static final DialogPresentation CUSTOM_THEME_PRESENTATION =
+      DialogPresentation.themed(
+          DialogThemeReference.custom(new ResourceLocation("test", "own_theme")));
 
   @Test
   void roundTripOpenDialog() {
@@ -45,8 +65,11 @@ class DialogSessionPacketTest {
             "start",
             "npc.guard",
             "dialog.guard.greet",
-            List.of("choice_yes", "choice_no"),
-            Map.of("choice_yes", "dialog.choice.yes", "choice_no", "dialog.choice.no"),
+            PRESENTATION,
+            List.of(
+                DialogChoiceDisplayEntry.available("choice_yes", "dialog.choice.yes"),
+                DialogChoiceDisplayEntry.locked(
+                    "choice_no", "dialog.choice.no", Optional.of("dialog.reason.no"))),
             Map.of("ctx_key", "ctx_val"),
             5);
 
@@ -60,8 +83,9 @@ class DialogSessionPacketTest {
     assertEquals("start", decoded.nodeId());
     assertEquals("npc.guard", decoded.speakerKey());
     assertEquals("dialog.guard.greet", decoded.textKey());
-    assertEquals(List.of("choice_yes", "choice_no"), decoded.allowedChoiceIds());
-    assertEquals("dialog.choice.yes", decoded.choiceLabels().get("choice_yes"));
+    assertEquals(PRESENTATION, decoded.presentation());
+    assertEquals(original.choices(), decoded.choices());
+    assertEquals(List.of("choice_yes"), decoded.availableChoiceIds());
     assertEquals("ctx_val", decoded.context().get("ctx_key"));
     assertEquals(5, decoded.revision());
   }
@@ -76,8 +100,8 @@ class DialogSessionPacketTest {
             "node_2",
             "npc.guard",
             "dialog.guard.reply",
-            List.of("choice_end"),
-            Map.of("choice_end", "dialog.choice.end"),
+            CUSTOM_THEME_PRESENTATION,
+            List.of(DialogChoiceDisplayEntry.available("choice_end", "dialog.choice.end")),
             Map.of(),
             6);
 
@@ -90,7 +114,8 @@ class DialogSessionPacketTest {
     assertEquals("node_2", decoded.nodeId());
     assertEquals("npc.guard", decoded.speakerKey());
     assertEquals("dialog.guard.reply", decoded.textKey());
-    assertEquals(1, decoded.allowedChoiceIds().size());
+    assertEquals(CUSTOM_THEME_PRESENTATION, decoded.presentation());
+    assertEquals(1, decoded.choices().size());
     assertEquals(0, decoded.context().size());
     assertEquals(6, decoded.revision());
   }
@@ -105,8 +130,8 @@ class DialogSessionPacketTest {
             "end",
             "",
             "dialog.end.text",
+            DialogPresentation.EMPTY,
             List.of(),
-            Map.of(),
             Map.of(),
             0);
 
@@ -114,7 +139,7 @@ class DialogSessionPacketTest {
     original.write(buffer);
     DialogSessionPacket decoded = DialogSessionPacket.create(buffer);
 
-    assertEquals(0, decoded.allowedChoiceIds().size());
+    assertEquals(0, decoded.choices().size());
     assertEquals(0, decoded.revision());
     assertEquals("", decoded.speakerKey());
   }

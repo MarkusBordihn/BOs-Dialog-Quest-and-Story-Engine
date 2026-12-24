@@ -52,7 +52,8 @@ public class DialogCommand extends Command {
                                       player, dialogId, Optional.empty())
                                   == null) {
                                 sendFailureMessage(
-                                    context.getSource(), "Dialog not found: " + dialogId);
+                                    context.getSource(),
+                                    "Dialog not found or not available: " + dialogId);
                                 return 0;
                               }
 
@@ -81,7 +82,8 @@ public class DialogCommand extends Command {
                                       if (successCount == 0) {
                                         sendFailureMessage(
                                             context.getSource(),
-                                            "Dialog not found or no valid targets: " + dialogId);
+                                            "Dialog not found, not available or no valid targets: "
+                                                + dialogId);
                                         return 0;
                                       }
 

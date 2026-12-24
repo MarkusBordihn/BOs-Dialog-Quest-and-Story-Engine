@@ -224,17 +224,15 @@ public final class ActionDataExecutor {
       }
       case UNLOCK_STORY -> mapResource(action.storyId(), UnlockStoryAction::new);
       case MARK_STORY_READ -> mapResource(action.storyId(), MarkStoryReadAction::new);
-      case SET_FACT -> {
-        ResourceLocation factId = action.factId();
-        yield factId == null || action.factValue().isEmpty()
-            ? null
-            : new SetFactAction(
-                FactScope.PLAYER, factId.toString(), FactValue.of(action.factValue()));
-      }
-      case REMOVE_FACT -> {
-        ResourceLocation factId = action.factId();
-        yield factId == null ? null : new RemoveFactAction(FactScope.PLAYER, factId.toString());
-      }
+      case SET_FACT ->
+          action.factKey().isEmpty() || action.factValue().isEmpty()
+              ? null
+              : new SetFactAction(
+                  FactScope.PLAYER, action.factKey(), FactValue.parse(action.factValue()));
+      case REMOVE_FACT ->
+          action.factKey().isEmpty()
+              ? null
+              : new RemoveFactAction(FactScope.PLAYER, action.factKey());
       case GIVE_ITEM -> {
         ResourceLocation itemId = action.itemId();
         yield itemId == null ? null : new GiveItemAction(itemId, Math.max(1, action.count()));

@@ -76,6 +76,29 @@ public final class OptionalFieldReader {
     return element.getAsInt();
   }
 
+  public static Optional<Integer> positiveInteger(
+      JsonObject jsonObject,
+      String field,
+      String path,
+      ContentType contentType,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (!jsonObject.has(field)) {
+      return Optional.empty();
+    }
+
+    JsonElement element = jsonObject.get(field);
+    if (!element.isJsonPrimitive()
+        || !element.getAsJsonPrimitive().isNumber()
+        || element.getAsInt() <= 0) {
+      reportInvalidType(contentType, id, filePath, path, "positive integer", issues);
+      return Optional.empty();
+    }
+
+    return Optional.of(element.getAsInt());
+  }
+
   public static boolean booleanValue(
       JsonObject jsonObject,
       String field,
@@ -124,6 +147,34 @@ public final class OptionalFieldReader {
               Map.of("value", raw.get())));
       return Optional.empty();
     }
+  }
+
+  public static <E extends Enum<E>> Optional<E> enumValue(
+      JsonObject jsonObject,
+      String field,
+      String path,
+      Class<E> enumType,
+      ContentType contentType,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    Optional<String> raw = string(jsonObject, field, path, contentType, id, filePath, issues);
+    if (raw.isEmpty()) {
+      return Optional.empty();
+    }
+
+    Optional<E> value = EnumKeys.byName(enumType, raw.get());
+    if (value.isEmpty()) {
+      issues.add(
+          ContentIssue.of(
+              IssueCode.INVALID_FIELD_TYPE,
+              contentType,
+              id,
+              filePath,
+              path,
+              Map.of("value", raw.get())));
+    }
+    return value;
   }
 
   private static void reportInvalidType(

@@ -10,12 +10,54 @@
     "schema": {"type": "integer", "const": 1},
     "narrative": {"$ref": "#/definitions/narrative"},
     "start_node": {"type": "string"},
+    "unavailable_choices": {"type": "string", "enum": ["hide", "lock"]},
+    "presentation": {"$ref": "#/definitions/presentation"},
     "nodes": {
       "type": "object",
       "additionalProperties": {"$ref": "#/definitions/node"}
     }
   },
   "definitions": {
+    "conditions": {
+      "oneOf": [
+        {"type": "array", "items": {"$ref": "#/definitions/condition"}},
+        {"$ref": "#/definitions/condition"}
+      ]
+    },
+    "condition": {
+      "type": "object",
+      "anyOf": [
+        {"required": ["all"]},
+        {"required": ["any"]},
+        {"required": ["type"]}
+      ],
+      "properties": {
+        "all": {"type": "array", "items": {"$ref": "#/definitions/condition"}},
+        "any": {"type": "array", "items": {"$ref": "#/definitions/condition"}},
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
+          "examples": [
+            "dqse:fact_equals",
+            "dqse:fact_exists",
+            "dqse:fact_compare",
+            "dqse:quest_state",
+            "dqse:quest_step_state",
+            "dqse:story_unlocked",
+            "dqse:story_read",
+            "dqse:has_item",
+            "dqse:permission_level",
+            "dqse:dialog_node_visited",
+            "dqse:dialog_choice_selected",
+            "dqse:time_of_day",
+            "dqse:weather",
+            "dqse:advancement",
+            "dqse:xp_level",
+            "dqse:item_in_hand"
+          ]
+        }
+      }
+    },
     "narrative": {
       "type": "object",
       "additionalProperties": false,
@@ -28,6 +70,44 @@
         "chapter_order": {"type": "integer"}
       }
     },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "theme": {
+          "description": "Name of a standard style or the resource location of a custom theme",
+          "anyOf": [
+            {
+              "enum": [
+                "standard", "standard_right", "plain", "letterbox", "novel", "tavern", "parchment",
+                "dungeon", "ornate"
+              ]
+            },
+            {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"}
+          ]
+        },
+        "background": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
+        "portrait": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
+        "scene": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
+        "mood": {
+          "type": "string", "enum": ["neutral", "happy", "sad", "angry", "surprised", "afraid"]
+        },
+        "size": {
+          "type": "string",
+          "enum": ["dynamic", "fixed"],
+          "description": "dynamic grows with the content, fixed keeps the size and scrolls"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Panel height in logical pixels: exact for fixed, upper limit for dynamic"
+        },
+        "close_button": {
+          "type": "boolean",
+          "description": "Whether a node without choices shows a close button"
+        }
+      }
+    },
     "node": {
       "type": "object",
       "required": ["speaker_key", "text_key"],
@@ -35,22 +115,28 @@
       "properties": {
         "speaker_key": {"type": "string"},
         "text_key": {"type": "string"},
-        "presentation": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "portrait": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
-            "scene": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
-            "mood": {
-              "type": "string", "enum": ["neutral", "happy", "sad", "angry", "surprised", "afraid"]
-            },
-            "theme": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"}
-          }
+        "conditions": {"$ref": "#/definitions/conditions"},
+        "fallback_next": {"type": "string"},
+        "variants": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/variant"}
         },
+        "presentation": {"$ref": "#/definitions/presentation"},
         "choices": {
           "type": "array",
           "items": {"$ref": "#/definitions/choice"}
         }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "required": ["text_key"],
+      "additionalProperties": false,
+      "properties": {
+        "speaker_key": {"type": "string"},
+        "text_key": {"type": "string"},
+        "priority": {"type": "integer", "default": 0},
+        "conditions": {"$ref": "#/definitions/conditions"}
       }
     },
     "choice": {
@@ -60,11 +146,14 @@
       "properties": {
         "id": {"type": "string", "pattern": "^[a-z0-9_.-]+$"},
         "label_key": {"type": "string"},
-        "conditions": {"type": ["array", "object"], "items": {"type": "object"}},
+        "conditions": {"$ref": "#/definitions/conditions"},
         "actions": {"type": "array", "items": {"type": "object"}},
         "next": {"type": "string"},
         "close": {"type": "boolean", "default": false},
-        "once": {"type": "boolean", "default": false}
+        "once": {"type": "boolean", "default": false},
+        "fallback_next": {"type": "string"},
+        "unavailable": {"type": "string", "enum": ["hide", "lock"]},
+        "unavailable_reason_key": {"type": "string"}
       }
     }
   }

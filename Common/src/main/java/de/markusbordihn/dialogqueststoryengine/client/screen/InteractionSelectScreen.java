@@ -65,6 +65,11 @@ public class InteractionSelectScreen extends BaseScreen {
     this.setBreadcrumb(ancestors, this.targetLabel);
   }
 
+  private static String nameOf(InteractionEntry entry) {
+    String label = entry.label().isEmpty() ? "(no label)" : entry.label();
+    return entry.interactionType().name() + " - " + label;
+  }
+
   public static void openWithEntries(
       List<InteractionEntry> entries,
       UUID targetId,
@@ -105,6 +110,7 @@ public class InteractionSelectScreen extends BaseScreen {
     ListPanel<InteractionEntry> listPanel = new ListPanel<>(0, row, innerWidth, listHeight);
     listPanel.setEntryHeight(20);
     listPanel.setEntryRenderer(this::renderEntry);
+    listPanel.setEntryName(InteractionSelectScreen::nameOf);
     listPanel.setOnSelect(
         entry -> {
           List<BreadcrumbBar.Segment> childAncestors = this.buildChildAncestors(this.targetLabel);
@@ -146,18 +152,7 @@ public class InteractionSelectScreen extends BaseScreen {
       int width,
       int height,
       ColorPalette palette) {
-    float scale = ScaledText.SCALE_SMALL;
-    String typeName = entry.interactionType().name();
-    String labelText = entry.label().isEmpty() ? "(no label)" : entry.label();
-
-    ScaledText.draw(graphics, font, typeName, x, y + 3, palette.onSurface(), scale);
     ScaledText.draw(
-        graphics,
-        font,
-        " - " + labelText,
-        x + ScaledText.getScaledWidth(font, typeName, scale),
-        y + 3,
-        palette.onSurface(),
-        scale);
+        graphics, font, nameOf(entry), x, y + 3, palette.onSurface(), ScaledText.SCALE_SMALL);
   }
 }

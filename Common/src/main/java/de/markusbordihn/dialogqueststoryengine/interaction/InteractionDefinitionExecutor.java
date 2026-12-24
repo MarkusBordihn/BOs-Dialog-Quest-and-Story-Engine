@@ -20,13 +20,21 @@
 package de.markusbordihn.dialogqueststoryengine.interaction;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.data.debug.ConditionResult;
+import de.markusbordihn.dialogqueststoryengine.data.debug.ExecutionTraceEntry;
+import de.markusbordihn.dialogqueststoryengine.data.debug.TraceEventType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.content.DialogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.debug.ExecutionTraceService;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionalCandidate;
+import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -73,9 +81,17 @@ public final class InteractionDefinitionExecutor {
       return;
     }
 
-    if (!definition.conditions().evaluate(new ConditionContext(player, playerState, server))) {
+    ConditionContext conditionContext = new ConditionContext(player, playerState, server);
+    if (!definition.conditions().evaluate(conditionContext)) {
       log.debug(
           "{} Interaction definition {} conditions not met", Constants.LOG_PREFIX, definition.id());
+      return;
+    }
+
+    Optional<DialogEntry> dialogEntry =
+        ConditionalCandidate.firstMatch(definition.dialogs(), conditionContext);
+    if (!definition.dialogs().isEmpty() && dialogEntry.isEmpty()) {
+      traceNoDialogMatched(definition, playerState);
       return;
     }
 
@@ -85,9 +101,31 @@ public final class InteractionDefinitionExecutor {
             new ActionContext(
                 player, playerState, server, "interaction-" + definition.id(), Optional.empty()));
 
+    dialogEntry.ifPresent(
+        entry -> SessionManager.openDialogSession(player, entry.dialogId(), Optional.empty()));
+
     if (definition.once()) {
-      playerState.setFact(FactScope.PLAYER, onceFactKey, FactValue.of(true));
+      PlayerStateService.setFact(
+          playerState, FactScope.PLAYER, onceFactKey, FactValue.of(true));
     }
+  }
+
+  private static void traceNoDialogMatched(
+      InteractionDefinition definition, PlayerState playerState) {
+    List<String> rejectedDialogs =
+        definition.dialogs().stream().map(entry -> entry.dialogId().toString()).toList();
+    ExecutionTraceService.record(
+        playerState.playerUuid(),
+        new ExecutionTraceEntry(
+            System.currentTimeMillis(),
+            null,
+            definition.id(),
+            TraceEventType.CONDITION_CHECKED,
+            ConditionResult.FAILED,
+            List.of(),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.of("conditions failed for dialogs " + String.join(", ", rejectedDialogs))));
   }
 
   public static String onceFactKey(ResourceLocation definitionId) {

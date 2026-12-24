@@ -41,8 +41,21 @@ public class DialogLetterboxLayoutProvider implements ThemeProvider {
       ThemeLayoutContract.builder(BuiltinLayouts.DIALOG_LETTERBOX)
           .requiredAreas(ThemeSlots.TEXT, ThemeSlots.CHOICES)
           .optionalAreas(
-              ThemeSlots.SPEAKER, ThemeSlots.PORTRAIT, ThemeSlots.SCENE, ThemeSlots.HISTORY)
-          .optionalSprites(ThemeSlots.BACKGROUND, ThemeSlots.FRAME, ThemeSlots.LETTERBOX_BAR)
+              ThemeSlots.SPEAKER,
+              ThemeSlots.PORTRAIT,
+              ThemeSlots.PORTRAIT_FRAME,
+              ThemeSlots.SCENE,
+              ThemeSlots.HISTORY,
+              ThemeSlots.BACKGROUND,
+              ThemeSlots.TEXT_PANEL,
+              ThemeSlots.CHOICES_PANEL)
+          .optionalSprites(
+              ThemeSlots.BACKGROUND,
+              ThemeSlots.TEXT_PANEL,
+              ThemeSlots.CHOICES_PANEL,
+              ThemeSlots.FRAME,
+              ThemeSlots.PORTRAIT_FRAME,
+              ThemeSlots.LETTERBOX_BAR)
           .colors(ThemeColors.NAMES)
           .option(ThemeOptions.speakerAlignment(ThemeTextAlignment.LEFT))
           .option(ThemeOptions.textAlignment(ThemeTextAlignment.LEFT))

@@ -86,15 +86,14 @@ class ActionDataEntryTest {
 
   @Test
   void setFactRoundTrip() {
-    ResourceLocation factId = new ResourceLocation("dqse", "my_fact");
-    ActionDataEntry entry = ActionDataEntry.setFact(factId, "true");
+    ActionDataEntry entry = ActionDataEntry.setFact("chapter.my_fact", "true");
 
     CompoundTag tag = entry.save();
     ActionDataEntry restored = ActionDataEntry.load(tag);
 
     assertNotNull(restored);
     assertEquals(ActionType.SET_FACT, restored.type());
-    assertEquals(factId, restored.factId());
+    assertEquals("chapter.my_fact", restored.factKey());
     assertEquals("true", restored.factValue());
   }
 

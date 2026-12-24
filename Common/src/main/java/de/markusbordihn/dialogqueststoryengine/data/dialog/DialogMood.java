@@ -19,18 +19,11 @@
 
 package de.markusbordihn.dialogqueststoryengine.data.dialog;
 
-import de.markusbordihn.dialogqueststoryengine.data.json.EnumKeys;
-import java.util.Optional;
-
 public enum DialogMood {
   NEUTRAL,
   HAPPY,
   SAD,
   ANGRY,
   SURPRISED,
-  AFRAID;
-
-  public static Optional<DialogMood> fromKey(String key) {
-    return EnumKeys.byName(DialogMood.class, key);
-  }
+  AFRAID
 }

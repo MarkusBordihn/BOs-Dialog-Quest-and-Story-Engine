@@ -67,6 +67,7 @@
   "gui.dialog_quest_and_story_engine.confirm.delete_action.message": "This removes the action and saves immediately.",
   "gui.dialog_quest_and_story_engine.diagnostics.title": "Action errors (most recent first)",
   "gui.dialog_quest_and_story_engine.diagnostics.tooltip": "Some actions failed to run. Click to view.",
+  "gui.dialog_quest_and_story_engine.dialog.choice_locked": "%s (%s)",
   "gui.dialog_quest_and_story_engine.search.placeholder": "Search...",
   "gui.dialog_quest_and_story_engine.button.edit": "Edit",
   "gui.dialog_quest_and_story_engine.button.update": "Update",

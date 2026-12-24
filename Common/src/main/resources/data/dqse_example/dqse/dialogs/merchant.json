@@ -1,6 +1,10 @@
 {
   "schema": 1,
   "start_node": "intro",
+  "presentation": {
+    "theme": "tavern",
+    "portrait": "dqse_example:textures/gui/portrait/innkeeper.png"
+  },
   "nodes": {
     "intro": {
       "speaker_key": "example.merchant.name",

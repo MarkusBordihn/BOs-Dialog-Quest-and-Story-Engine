@@ -24,7 +24,12 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.content.AbstractJsonContentLoader;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
+import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 
@@ -49,7 +54,26 @@ public class DialogContentLoader extends AbstractJsonContentLoader<DialogDefinit
 
   @Override
   protected void commit(Map<ResourceLocation, DialogDefinition> loaded) {
-    DialogContentRegistry.replaceAll(loaded);
+    Map<ResourceLocation, DialogDefinition> accepted = new LinkedHashMap<>(loaded);
+    DialogMemoryCollisions.findCollidingFactKeys(loaded.values(), DialogMemoryKeys.DEFAULT)
+        .forEach(
+            (dialogId, factKey) -> {
+              accepted.remove(dialogId);
+              log.error(
+                  "{} Skipped dialog {} - its memory fact {} is already used by another node.",
+                  Constants.LOG_PREFIX,
+                  dialogId,
+                  factKey);
+              ContentIssueTracker.record(
+                  ContentIssue.of(
+                      IssueCode.MEMORY_FACT_COLLISION,
+                      ContentType.DIALOG,
+                      dialogId,
+                      dialogId.toString(),
+                      "nodes",
+                      Map.of("fact", factKey)));
+            });
+    DialogContentRegistry.replaceAll(accepted);
   }
 
   @Override

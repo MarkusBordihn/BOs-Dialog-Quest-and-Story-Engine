@@ -43,6 +43,12 @@ public class PlayerSyncGameTest {
   }
 
   @GameTest(template = "gametest.3x3x3")
+  public void markersFollowTimeWeatherAndLevel(GameTestHelper helper) {
+    PlayerSyncGameTestHelper.markersFollowTimeWeatherAndLevel(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
   public void editorReceivesServerContent(GameTestHelper helper) {
     PlayerSyncGameTestHelper.editorReceivesServerContent(helper);
     helper.succeed();

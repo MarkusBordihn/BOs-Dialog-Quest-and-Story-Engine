@@ -42,10 +42,63 @@
       }
     },
     "once": {"type": "boolean"},
-    "conditions": {"type": ["array", "object"], "items": {"type": "object"}},
-    "actions": {"type": "array", "items": {"type": "object"}}
+    "conditions": {"$ref": "#/definitions/conditions"},
+    "actions": {"type": "array", "items": {"type": "object"}},
+    "dialogs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["dialog"],
+        "additionalProperties": false,
+        "properties": {
+          "dialog": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
+          "priority": {"type": "integer", "default": 0},
+          "conditions": {"$ref": "#/definitions/conditions"}
+        }
+      }
+    }
   },
   "definitions": {
+    "conditions": {
+      "oneOf": [
+        {"type": "array", "items": {"$ref": "#/definitions/condition"}},
+        {"$ref": "#/definitions/condition"}
+      ]
+    },
+    "condition": {
+      "type": "object",
+      "anyOf": [
+        {"required": ["all"]},
+        {"required": ["any"]},
+        {"required": ["type"]}
+      ],
+      "properties": {
+        "all": {"type": "array", "items": {"$ref": "#/definitions/condition"}},
+        "any": {"type": "array", "items": {"$ref": "#/definitions/condition"}},
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
+          "examples": [
+            "dqse:fact_equals",
+            "dqse:fact_exists",
+            "dqse:fact_compare",
+            "dqse:quest_state",
+            "dqse:quest_step_state",
+            "dqse:story_unlocked",
+            "dqse:story_read",
+            "dqse:has_item",
+            "dqse:permission_level",
+            "dqse:dialog_node_visited",
+            "dqse:dialog_choice_selected",
+            "dqse:time_of_day",
+            "dqse:weather",
+            "dqse:advancement",
+            "dqse:xp_level",
+            "dqse:item_in_hand"
+          ]
+        }
+      }
+    },
     "blockPosition": {
       "type": "object",
       "required": ["x", "y", "z"],

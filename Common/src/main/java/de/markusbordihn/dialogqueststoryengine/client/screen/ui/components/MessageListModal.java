@@ -20,17 +20,24 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Panel;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
 public class MessageListModal extends Panel {
 
   private static final int WIDTH = 330;
   private static final int TITLE_HEIGHT = 16;
+  private static final int TITLE_OFFSET_X = 6;
+  private static final int TITLE_OFFSET_Y = 4;
+  private static final int LINES_OFFSET_X = 8;
+  private static final int LINES_OFFSET_Y = TITLE_HEIGHT + 6;
   private static final int LINE_HEIGHT = 11;
   private static final int MAX_LINES = 8;
   private static final int BUTTON_WIDTH = 92;
@@ -73,6 +80,28 @@ public class MessageListModal extends Panel {
   }
 
   @Override
+  public List<AbstractWidget> vanillaViews() {
+    List<AbstractWidget> views = new ArrayList<>();
+    views.add(
+        VanillaWidgetView.text(
+            this.title,
+            this.posX + TITLE_OFFSET_X,
+            this.posY + TITLE_OFFSET_Y,
+            ScaledText.SCALE_BODY));
+    int textY = this.posY + LINES_OFFSET_Y;
+    for (int i = 0; i < Math.min(this.lines.size(), MAX_LINES); i++) {
+      views.add(
+          VanillaWidgetView.text(
+              Component.literal(this.lines.get(i)),
+              this.posX + LINES_OFFSET_X,
+              textY + i * LINE_HEIGHT,
+              ScaledText.SCALE_NORMAL));
+    }
+    views.addAll(this.closeButton.vanillaViews());
+    return views;
+  }
+
+  @Override
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     if (!this.visible) {
       return;
@@ -89,14 +118,25 @@ public class MessageListModal extends Panel {
     drawBorderBevel(graphics, x, y, WIDTH, this.boxHeight, palette.outline());
 
     ScaledText.draw(
-        graphics, font, this.title, x + 6, y + 4, palette.onSurface(), ScaledText.SCALE_BODY);
+        graphics,
+        font,
+        this.title,
+        x + TITLE_OFFSET_X,
+        y + TITLE_OFFSET_Y,
+        palette.onSurface(),
+        ScaledText.SCALE_BODY);
 
-    int textY = y + TITLE_HEIGHT + 6;
+    int textY = y + LINES_OFFSET_Y;
     graphics.enableScissor(x + 6, textY, x + WIDTH - 6, textY + MAX_LINES * LINE_HEIGHT);
     int shown = Math.min(this.lines.size(), MAX_LINES);
     for (int i = 0; i < shown; i++) {
       graphics.drawString(
-          font, this.lines.get(i), x + 8, textY + i * LINE_HEIGHT, palette.onSurface(), false);
+          font,
+          this.lines.get(i),
+          x + LINES_OFFSET_X,
+          textY + i * LINE_HEIGHT,
+          palette.onSurface(),
+          false);
     }
     graphics.disableScissor();
 

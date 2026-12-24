@@ -28,10 +28,20 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class MarkerClientTest extends ClientTestBase {
 
   private static final int MARKER_TARGET_Z = 4;
+  private static final TestArea WALL =
+      TestArea.between(
+          OUTSIDE_TEST_AREA_X - 3,
+          STANDING_Y,
+          2,
+          OUTSIDE_TEST_AREA_X + 3,
+          STANDING_Y + 3,
+          2);
   private static final long MINIMUM_MARKER_PIXELS = 150;
   private static final long MAXIMUM_LEFTOVER_PIXELS = 40;
   private static final String SET_EMERALD_MARKER =
@@ -40,6 +50,11 @@ class MarkerClientTest extends ClientTestBase {
   private static void lookAtMarkerTarget() {
     client.teleport(OUTSIDE_TEST_AREA_X + 0.5, STANDING_Y, 0.5, 0.0f, 10.0f);
     client.lookAt(OUTSIDE_TEST_AREA_X, STANDING_Y, MARKER_TARGET_Z);
+    client.await(Until.chunksRendered(), Until.ticksElapsed(FRAME_SETTLE_TICKS));
+  }
+
+  private static void fillWall(String block) {
+    client.fill(WALL, block);
     client.await(Until.chunksRendered(), Until.ticksElapsed(FRAME_SETTLE_TICKS));
   }
 
@@ -65,6 +80,36 @@ class MarkerClientTest extends ClientTestBase {
     client.saveScreenshot("command_marker_after_relog");
     runModCommand("dqse marker clear");
     awaitChangesSince(afterRelog, ClientTestBase::changesSince, MINIMUM_MARKER_PIXELS);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @DisplayName("Block, colored and enchanted items render as markers and stay hidden behind walls")
+  @ValueSource(
+      strings = {
+        "minecraft:dirt",
+        "minecraft:leather_chestplate",
+        "minecraft:zombie_spawn_egg",
+        "minecraft:enchanted_golden_apple"
+      })
+  void markerVariantsRenderAndAreHiddenBehindWalls(String item) {
+    buildPlatform(OUTSIDE_TEST_AREA_X, 0);
+    client.fill(
+        TestArea.block(OUTSIDE_TEST_AREA_X, STANDING_Y, MARKER_TARGET_Z), "minecraft:stone_bricks");
+    lookAtMarkerTarget();
+    String withoutMarker = client.retainFrame();
+    fillWall("minecraft:stone");
+    String wallWithoutMarker = client.retainFrame();
+    fillWall("minecraft:air");
+
+    runModCommand("dqse marker set " + item + " 0.6 0.5 \"#35E0D5\"");
+    awaitChangesSince(withoutMarker, ClientTestBase::changesSince, MINIMUM_MARKER_PIXELS);
+    client.saveScreenshot("marker_" + item.substring(item.indexOf(':') + 1));
+
+    fillWall("minecraft:stone");
+    awaitBackToBaseline(wallWithoutMarker, ClientTestBase::changesSince, MAXIMUM_LEFTOVER_PIXELS);
+    fillWall("minecraft:air");
+    runModCommand("dqse marker clear");
+    awaitBackToBaseline(withoutMarker, ClientTestBase::changesSince, MAXIMUM_LEFTOVER_PIXELS);
   }
 
   @Test
@@ -119,7 +164,8 @@ class MarkerClientTest extends ClientTestBase {
   }
 
   @AfterEach
-  void emptyInventory() {
+  void removeWallAndEmptyInventory() {
+    client.fill(WALL, "minecraft:air");
     client.clearInventory();
   }
 }

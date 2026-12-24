@@ -103,10 +103,22 @@ public abstract class ThemedScreen extends Screen {
   }
 
   protected void renderViewportSprite(GuiGraphics graphics, Optional<ThemeSprite> sprite) {
-    sprite.ifPresent(
-        value ->
-            ThemeSpriteRenderer.render(
-                graphics, value, 0, 0, this.theme.logicalWidth(), this.theme.logicalHeight()));
+    renderSprite(graphics, sprite, Optional.of(this.viewport.logicalArea()));
+  }
+
+  protected static void renderSprite(
+      GuiGraphics graphics, Optional<ThemeSprite> sprite, Optional<ThemeArea> area) {
+    if (sprite.isEmpty() || area.isEmpty()) {
+      return;
+    }
+
+    ThemeSpriteRenderer.render(
+        graphics,
+        sprite.get(),
+        area.get().x(),
+        area.get().y(),
+        area.get().width(),
+        area.get().height());
   }
 
   protected void enableLogicalScissor(GuiGraphics graphics, ThemeArea area) {

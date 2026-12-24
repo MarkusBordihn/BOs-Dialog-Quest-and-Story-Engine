@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.clienttest;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
@@ -61,20 +62,17 @@ abstract class ClientTestBase {
   private static final String SUITE_NAME = "Dialog, Quest and Story Engine";
   private static final String CHAT_EVENT = "chat.message.received";
   private static final Duration CHAT_TIMEOUT = Duration.ofSeconds(15);
-  private static final int DIALOG_THEME_WIDTH = 427;
-  private static final int DIALOG_THEME_HEIGHT = 240;
-  private static final int HOLOPAD_THEME_WIDTH = 320;
-  private static final int HOLOPAD_THEME_HEIGHT = 240;
 
   static GameClientBuilder configureLaunch(GameClientBuilder builder) {
-    return builder
-        .withSuiteName(SUITE_NAME)
-        .withWindowSize(1280, 720)
-        .withGuiScale(2)
-        .withAllowedCommands("dqse", "summon", "kill")
-        .withRenderSettings(Parameters.of().with("clouds", "off"))
-        .withWorld()
-        .withLayoutChecksOnScreenshot();
+    GameClientBuilder configuredBuilder =
+        builder
+            .withSuiteName(SUITE_NAME)
+            .withWindowSize(1280, 720)
+            .withGuiScale(2)
+            .withAllowedCommands("dqse", "summon", "kill")
+            .withRenderSettings(Parameters.of().with("clouds", "off"))
+            .withLayoutChecksOnScreenshot();
+    return DedicatedTestServer.isTestRun() ? configuredBuilder : configuredBuilder.withWorld();
   }
 
   static ControlCommandRunResult runModCommand(String command) {
@@ -150,17 +148,21 @@ abstract class ClientTestBase {
   }
 
   static void clickDialogChoice(String choiceLabel) {
-    clickWhereThemedWidgetIsDrawn(By.text(choiceLabel), DIALOG_THEME_WIDTH, DIALOG_THEME_HEIGHT);
+    clickDialogChoice(choiceLabel, ThemeFrame.STANDARD_PANEL);
+  }
+
+  static void clickDialogChoice(String choiceLabel, ThemeFrame themeFrame) {
+    clickWhereThemedWidgetIsDrawn(By.text(choiceLabel), themeFrame);
   }
 
   static void clickHolopadButton(By button) {
-    clickWhereThemedWidgetIsDrawn(button, HOLOPAD_THEME_WIDTH, HOLOPAD_THEME_HEIGHT);
+    clickWhereThemedWidgetIsDrawn(button, ThemeFrame.HOLOPAD);
   }
 
-  static void clickFromScreenCenter(int offsetX, int offsetY) {
-    Window window = client.api().state().screenGet().window();
-    clickAt(window.guiWidth() / 2.0 + offsetX, window.guiHeight() / 2.0 + offsetY);
-    client.await(Until.ticksElapsed(FRAME_SETTLE_TICKS));
+  static void assertThemedWidgetPosition(By locator, int themeX, int themeWidth) {
+    GuiBounds logicalBounds = GuiBounds.from(client.widget(locator).get("bounds"));
+    assertEquals(themeX, (int) logicalBounds.x(), logicalBounds::toString);
+    assertEquals(themeWidth, (int) logicalBounds.width(), logicalBounds::toString);
   }
 
   static CaptureComparison changesSince(String baselineFrame) {
@@ -204,19 +206,30 @@ abstract class ClientTestBase {
         .comparison();
   }
 
-  // ThemedScreen.render draws widgets scaled by ThemeViewport, the toolkit reports unscaled bounds.
-  private static void clickWhereThemedWidgetIsDrawn(By locator, int themeWidth, int themeHeight) {
+  private static void clickWhereThemedWidgetIsDrawn(By locator, ThemeFrame themeFrame) {
     client.await(Until.widgetEnabled(locator));
     GuiBounds logicalBounds = GuiBounds.from(client.widget(locator).get("bounds"));
+    clickAtThemePosition(
+        logicalBounds.x() + logicalBounds.width() / 2.0,
+        logicalBounds.y() + logicalBounds.height() / 2.0,
+        themeFrame);
+  }
+
+  // ThemedScreen.render draws widgets scaled by ThemeViewport, the toolkit reports unscaled bounds.
+  static void clickAtThemePosition(double themeX, double themeY, ThemeFrame themeFrame) {
     Window window = client.api().state().screenGet().window();
     float fit =
-        Math.min((float) window.guiWidth() / themeWidth, (float) window.guiHeight() / themeHeight);
-    float scale = fit >= 1.0f ? (float) Math.floor(fit) : (float) Math.floor(fit * 4.0f) / 4.0f;
-    long originX = (window.guiWidth() - Math.round(themeWidth * scale)) / 2;
-    long originY = (window.guiHeight() - Math.round(themeHeight * scale)) / 2;
-    double screenX = originX + (logicalBounds.x() + logicalBounds.width() / 2.0) * scale;
-    double screenY = originY + (logicalBounds.y() + logicalBounds.height() / 2.0) * scale;
-    clickAt(screenX, screenY);
+        Math.min(
+            (float) window.guiWidth() / themeFrame.width,
+            (float) window.guiHeight() / themeFrame.height);
+    float scale =
+        fit >= 1.0f
+            ? Math.min(themeFrame.maximumScale, (float) Math.floor(fit))
+            : (float) Math.floor(fit * 4.0f) / 4.0f;
+    long originX = (window.guiWidth() - Math.round(themeFrame.width * scale)) / 2;
+    long freeHeight = window.guiHeight() - Math.round(themeFrame.height * scale);
+    long originY = themeFrame.isAtBottom ? freeHeight : freeHeight / 2;
+    clickAt(originX + themeX * scale, originY + themeY * scale);
   }
 
   private static void clickAt(double guiX, double guiY) {
@@ -241,5 +254,24 @@ abstract class ClientTestBase {
       client.await(Until.noScreen());
     }
     disableTestMode();
+  }
+
+  enum ThemeFrame {
+    STANDARD_PANEL(295, 216, 1, false),
+    BOTTOM_BAR(427, 240, 1, true),
+    NOVEL(427, 240, 1, false),
+    HOLOPAD(320, 240, 4, false);
+
+    private final int width;
+    private final int height;
+    private final float maximumScale;
+    private final boolean isAtBottom;
+
+    ThemeFrame(int width, int height, float maximumScale, boolean isAtBottom) {
+      this.width = width;
+      this.height = height;
+      this.maximumScale = maximumScale;
+      this.isAtBottom = isAtBottom;
+    }
   }
 }

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "layout": "dqse:dialog",
+  "logical_width": 427,
+  "logical_height": 240,
+  "max_scale": 1,
+  "anchor": "bottom",
+  "growth": "up",
+  "areas": {
+    "background": {"x": 0, "y": 108, "width": 427, "height": 130},
+    "portrait": {"x": 18, "y": 136, "width": 48, "height": 48},
+    "portrait_frame": {"x": 16, "y": 134, "width": 52, "height": 52},
+    "speaker": {"x": 76, "y": 140, "width": 337, "height": 12},
+    "text": {"x": 76, "y": 156, "width": 331, "height": 31},
+    "choices": {"x": 16, "y": 190, "width": 395, "height": 36}
+  },
+  "sprites": {
+    "background": {
+      "texture": "dialog_quest_and_story_engine:textures/gui/dialog/tavern.png",
+      "texture_width": 427,
+      "texture_height": 90,
+      "source_width": 427,
+      "source_height": 90,
+      "scaling": "nine_slice",
+      "border": {"top": 48, "bottom": 10}
+    },
+    "portrait_frame": {
+      "texture": "dialog_quest_and_story_engine:textures/gui/dialog/portrait_frame.png",
+      "texture_width": 64,
+      "texture_height": 64,
+      "u": 0,
+      "v": 0,
+      "source_width": 52,
+      "source_height": 52
+    }
+  },
+  "colors": {
+    "accent": "#FFD070",
+    "on_surface": "#F6E7C3",
+    "on_surface_muted": "#DCC69A"
+  },
+  "options": {
+    "speaker_alignment": "left",
+    "show_close_button": true
+  }
+}

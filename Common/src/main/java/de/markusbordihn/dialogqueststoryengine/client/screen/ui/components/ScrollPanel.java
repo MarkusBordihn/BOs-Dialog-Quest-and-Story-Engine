@@ -25,13 +25,30 @@ import net.minecraft.client.gui.GuiGraphics;
 
 public class ScrollPanel extends Panel {
 
-  private int scrollBarWidth = 6;
+  private static final int SCROLL_BAR_WIDTH = 6;
+  private static final int MINIMUM_HANDLE_HEIGHT = 15;
+
   private boolean draggingScrollBar;
   private double dragStartY;
   private int dragStartScroll;
 
   public ScrollPanel(int posX, int posY, int width, int height) {
     super(posX, posY, width, height);
+  }
+
+  protected int getScrollAreaY() {
+    return this.getY();
+  }
+
+  protected int getScrollAreaHeight() {
+    return this.height;
+  }
+
+  @Override
+  protected void enableScissor(GuiGraphics graphics) {
+    int x = this.getX();
+    int y = this.getScrollAreaY();
+    graphics.enableScissor(x, y, x + this.width, y + this.getScrollAreaHeight());
   }
 
   @Override
@@ -41,19 +58,18 @@ public class ScrollPanel extends Panel {
       return;
     }
     ColorPalette palette = ColorPalette.current();
-    int x = this.getX() + this.width - this.scrollBarWidth;
-    int y = this.getY();
+    int x = this.getX() + this.width - SCROLL_BAR_WIDTH;
+    int y = this.getScrollAreaY();
+    int trackHeight = this.getScrollAreaHeight();
 
-    graphics.fill(x, y, x + this.scrollBarWidth, y + this.height, palette.scrollTrack());
+    graphics.fill(x, y, x + SCROLL_BAR_WIDTH, y + trackHeight, palette.scrollTrack());
 
-    int totalTrack = this.height;
-    int handleHeight =
-        Math.max(15, (int) ((float) this.height / (this.height + maxScroll) * totalTrack));
+    int handleHeight = this.getHandleHeight(maxScroll);
     float scrollFraction = (float) this.scrollY / maxScroll;
-    int handleY = y + (int) (scrollFraction * (totalTrack - handleHeight));
+    int handleY = y + (int) (scrollFraction * (trackHeight - handleHeight));
 
     graphics.fill(
-        x + 1, handleY, x + this.scrollBarWidth - 1, handleY + handleHeight, palette.scrollThumb());
+        x + 1, handleY, x + SCROLL_BAR_WIDTH - 1, handleY + handleHeight, palette.scrollThumb());
   }
 
   @Override
@@ -74,11 +90,8 @@ public class ScrollPanel extends Panel {
       int maxScroll = this.getMaxScrollY();
       if (maxScroll > 0) {
         double deltaY = mouseY - this.dragStartY;
-        int totalTrack = this.height;
-        int handleHeight =
-            Math.max(15, (int) ((float) this.height / (this.height + maxScroll) * totalTrack));
-        float scrollPerPixel = (float) maxScroll / (totalTrack - handleHeight);
-        this.setScrollY(this.dragStartScroll + (int) (deltaY * scrollPerPixel));
+        int handleTravel = this.getScrollAreaHeight() - this.getHandleHeight(maxScroll);
+        this.setScrollY(this.dragStartScroll + (int) (deltaY * maxScroll / handleTravel));
       }
       return true;
     }
@@ -94,12 +107,23 @@ public class ScrollPanel extends Panel {
     return super.mouseReleased(mouseX, mouseY, button);
   }
 
+  private int getHandleHeight(int maxScroll) {
+    int trackHeight = this.getScrollAreaHeight();
+    return Math.max(
+        MINIMUM_HANDLE_HEIGHT,
+        (int) ((float) trackHeight / (trackHeight + maxScroll) * trackHeight));
+  }
+
   private boolean isMouseOverScrollBar(double mouseX, double mouseY) {
-    int barX = this.getX() + this.width - this.scrollBarWidth;
-    int barY = this.getY();
+    if (this.getMaxScrollY() <= 0) {
+      return false;
+    }
+
+    int barX = this.getX() + this.width - SCROLL_BAR_WIDTH;
+    int barY = this.getScrollAreaY();
     return mouseX >= barX
-        && mouseX < barX + this.scrollBarWidth
+        && mouseX < barX + SCROLL_BAR_WIDTH
         && mouseY >= barY
-        && mouseY < barY + this.height;
+        && mouseY < barY + this.getScrollAreaHeight();
   }
 }

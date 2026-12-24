@@ -19,18 +19,29 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class CloseButton extends AbstractButton {
+
+  private static final String CLOSE_ICON = "x";
 
   private Runnable onClose;
 
   public CloseButton(int posX, int posY, Runnable onClose) {
     super(posX, posY, 12, 12);
     this.onClose = onClose;
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    return List.of(VanillaWidgetView.button(this, Component.literal(CLOSE_ICON)));
   }
 
   @Override
@@ -56,7 +67,13 @@ public class CloseButton extends AbstractButton {
     Font font = Minecraft.getInstance().font;
     int textColor = this.hovered ? palette.onError() : palette.onSurface();
     ScaledText.drawCentered(
-        graphics, font, "x", x + this.width / 2 + 1, y + 2, textColor, ScaledText.SCALE_NORMAL);
+        graphics,
+        font,
+        CLOSE_ICON,
+        x + this.width / 2 + 1,
+        y + 2,
+        textColor,
+        ScaledText.SCALE_NORMAL);
   }
 
   @Override

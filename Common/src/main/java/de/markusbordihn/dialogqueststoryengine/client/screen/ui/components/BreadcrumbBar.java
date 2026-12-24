@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.MainScreen;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import java.util.ArrayList;
@@ -27,6 +28,8 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class BreadcrumbBar extends Widget {
 
@@ -63,6 +66,23 @@ public class BreadcrumbBar extends Widget {
   }
 
   @Override
+  public List<AbstractWidget> vanillaViews() {
+    List<AbstractWidget> views = new ArrayList<>(this.homeButton.vanillaViews());
+    for (int i = 0; i < this.segmentBounds.size() && i < this.ancestors.size(); i++) {
+      int[] bounds = this.segmentBounds.get(i);
+      views.add(
+          VanillaWidgetView.text(
+              Component.literal(this.ancestors.get(i).label),
+              bounds[0],
+              this.getY(),
+              bounds[1] - bounds[0],
+              this.height));
+    }
+    views.addAll(this.closeButton.vanillaViews());
+    return views;
+  }
+
+  @Override
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     if (!this.visible) {
       return;
@@ -73,8 +93,7 @@ public class BreadcrumbBar extends Widget {
     int x = this.getX();
     int y = this.getY();
 
-    graphics.fill(
-        x, y, x + this.width, y + this.height, (palette.outline() & 0x00FFFFFF) | 0x30000000);
+    graphics.fill(x, y, x + this.width, y + this.height, palette.screenBar());
     graphics.fill(x, y + this.height - 1, x + this.width, y + this.height, palette.outline());
 
     this.segmentBounds.clear();

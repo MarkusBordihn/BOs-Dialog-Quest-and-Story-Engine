@@ -128,11 +128,15 @@ public final class PlayerStateService {
 
   public static void setFact(UUID playerUuid, FactScope scope, String key, FactValue value) {
     PlayerState playerState = cache.get(playerUuid);
-    if (playerState == null) {
-      return;
+    if (playerState != null) {
+      setFact(playerState, scope, key, value);
     }
+  }
+
+  public static void setFact(
+      PlayerState playerState, FactScope scope, String key, FactValue value) {
     playerState.setFact(scope, key, value);
-    PlayerStateEvents.fireFactChanged(playerUuid, scope, key, value);
+    PlayerStateEvents.fireFactChanged(playerState.playerUuid(), scope, key, value);
   }
 
   public static Optional<FactValue> getFact(UUID playerUuid, FactScope scope, String key) {
@@ -145,11 +149,16 @@ public final class PlayerStateService {
 
   public static boolean removeFact(UUID playerUuid, FactScope scope, String key) {
     PlayerState playerState = cache.get(playerUuid);
-    if (playerState == null || !playerState.hasFact(scope, key)) {
+    return playerState != null && removeFact(playerState, scope, key);
+  }
+
+  public static boolean removeFact(PlayerState playerState, FactScope scope, String key) {
+    if (!playerState.hasFact(scope, key)) {
       return false;
     }
+
     playerState.removeFact(scope, key);
-    PlayerStateEvents.fireFactChanged(playerUuid, scope, key, null);
+    PlayerStateEvents.fireFactChanged(playerState.playerUuid(), scope, key, null);
     return true;
   }
 }

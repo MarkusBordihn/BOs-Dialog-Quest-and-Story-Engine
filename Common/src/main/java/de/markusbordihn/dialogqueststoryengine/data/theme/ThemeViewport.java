@@ -93,6 +93,18 @@ public record ThemeViewport(
     return (screenY - this.originY) / this.scale;
   }
 
+  public ThemeArea logicalArea() {
+    return new ThemeArea(0, 0, this.logicalWidth, this.logicalHeight);
+  }
+
+  public int windowTop() {
+    return (int) Math.ceil(this.toLogicalY(0));
+  }
+
+  public int windowBottom() {
+    return (int) Math.floor(this.toLogicalY(this.guiHeight));
+  }
+
   public int scaledWidth() {
     return Math.round(this.logicalWidth * this.scale);
   }

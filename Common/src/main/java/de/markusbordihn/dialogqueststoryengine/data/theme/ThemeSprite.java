@@ -88,4 +88,30 @@ public record ThemeSprite(
       border = ThemeSpriteBorder.ZERO;
     }
   }
+
+  public static ThemeSprite wholeTexture(ResourceLocation texture, int width, int height) {
+    return new ThemeSprite(
+        texture,
+        width,
+        height,
+        0,
+        0,
+        width,
+        height,
+        ThemeSpriteScaling.STRETCH,
+        ThemeSpriteBorder.ZERO);
+  }
+
+  public ThemeSprite withTexture(ResourceLocation texture) {
+    return new ThemeSprite(
+        texture,
+        this.textureWidth,
+        this.textureHeight,
+        this.u,
+        this.v,
+        this.sourceWidth,
+        this.sourceHeight,
+        this.scaling,
+        this.border);
+  }
 }

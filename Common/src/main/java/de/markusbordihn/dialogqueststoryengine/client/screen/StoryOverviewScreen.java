@@ -68,6 +68,7 @@ public class StoryOverviewScreen extends BaseScreen {
     table.addColumn("column.type", 0.25f);
     table.setEntryHeight(20);
     table.setEntryRenderer(this::renderEntry);
+    table.setEntryName(entry -> entry.id().toString());
     table.setOnSelect(entry -> ClientStoryOpener.open(entry.id()));
     table.setSearchable(entry -> entry.id() + " " + entry.type().name());
     table.setItems(

@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.logic.condition;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 public record ConditionGroup(GroupOperator operator, List<Condition> members) implements Condition {
 
@@ -29,6 +30,24 @@ public record ConditionGroup(GroupOperator operator, List<Condition> members) im
 
   public ConditionGroup {
     members = List.copyOf(members);
+  }
+
+  public boolean isUnconditional() {
+    return this.operator == GroupOperator.ALL
+        && this.members.stream()
+            .allMatch(member -> member instanceof ConditionGroup group && group.isUnconditional());
+  }
+
+  public Stream<Condition> leafConditions() {
+    return this.members.stream().flatMap(ConditionGroup::leafConditionsOf);
+  }
+
+  private static Stream<Condition> leafConditionsOf(Condition condition) {
+    if (condition instanceof ConditionGroup group) {
+      return group.leafConditions();
+    }
+
+    return Stream.of(condition);
   }
 
   @Override

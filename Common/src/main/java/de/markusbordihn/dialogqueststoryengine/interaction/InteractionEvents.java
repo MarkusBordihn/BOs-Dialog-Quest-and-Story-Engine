@@ -38,6 +38,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -70,6 +71,8 @@ public final class InteractionEvents {
 
     lastPlayerBlockLocations.put(player.getUUID(), currentLocation);
     if (previousLocation == null) {
+      AreaTriggerTracker.rememberStartPosition(
+          player.getUUID(), currentLocation.dimension(), currentLocation.blockPos());
       return;
     }
 
@@ -124,14 +127,22 @@ public final class InteractionEvents {
   }
 
   public static boolean handleRightClickEntity(Player player, Entity target) {
-    if (player.level().isClientSide()
-        || player.getMainHandItem().getItem() instanceof InteractionWandItem) {
+    if (player.level().isClientSide()) {
       return false;
+    }
+
+    ServerPlayer serverPlayer = (ServerPlayer) player;
+    if (player.getMainHandItem().getItem() instanceof InteractionWandItem) {
+      if (!(target instanceof LivingEntity)) {
+        return false;
+      }
+
+      InteractionWandItem.openEntityEditor(serverPlayer, target);
+      return true;
     }
 
     QuestStepEvents.handleEntityInteract(player, target);
 
-    ServerPlayer serverPlayer = (ServerPlayer) player;
     UUID targetId = target.getUUID();
 
     if (BindManager.isBinding(player)) {
@@ -144,11 +155,16 @@ public final class InteractionEvents {
   }
 
   public static boolean handleRightClickBlock(Player player, BlockPos blockPos, Level level) {
-    if (level.isClientSide() || player.getMainHandItem().getItem() instanceof InteractionWandItem) {
+    if (level.isClientSide()) {
       return false;
     }
 
     ServerPlayer serverPlayer = (ServerPlayer) player;
+    if (player.getMainHandItem().getItem() instanceof InteractionWandItem) {
+      InteractionWandItem.openBlockEditor(serverPlayer, level, blockPos);
+      return true;
+    }
+
     UUID targetId = BlockUUID.fromBlockPos(level.dimension(), blockPos);
 
     if (BindManager.isBinding(player)) {

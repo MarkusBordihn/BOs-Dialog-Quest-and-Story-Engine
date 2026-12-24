@@ -94,6 +94,7 @@ public class InteractionOverviewScreen extends BaseScreen {
     this.table.addColumn("column.position", 0.25f);
     this.table.setEntryHeight(20);
     this.table.setEntryRenderer(this::renderEntry);
+    this.table.setEntryName(InteractionEntry::label);
     this.table.setOnSelect(
         entry -> {
           List<BreadcrumbBar.Segment> childAncestors = this.buildChildAncestors("Interactions");

@@ -20,21 +20,24 @@
 package de.markusbordihn.dialogqueststoryengine.session;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.config.DialogConfig;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.data.debug.ConditionResult;
 import de.markusbordihn.dialogqueststoryengine.data.debug.TraceEventType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeVariant;
 import de.markusbordihn.dialogqueststoryengine.data.session.SessionCloseReason;
 import de.markusbordihn.dialogqueststoryengine.data.session.SessionRejectionReason;
 import de.markusbordihn.dialogqueststoryengine.data.session.SessionType;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionalCandidate;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.DialogSessionPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.DialogSessionPacketType;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -63,8 +66,7 @@ final class DialogSessionFlow {
 
     DialogDefinition definition = optionalDefinition.get();
     String startNode = startNodeOverride.orElse(definition.startNode());
-    DialogNodeDefinition startNodeDefinition = definition.nodes().get(startNode);
-    if (startNodeDefinition == null) {
+    if (!definition.nodes().containsKey(startNode)) {
       log.error(
           "{} openDialogSession: start node '{}' not found in dialog '{}' for player {}",
           Constants.LOG_PREFIX,
@@ -74,23 +76,30 @@ final class DialogSessionFlow {
       return null;
     }
 
-    SessionStore.closeExisting(player, SessionType.DIALOG, SessionCloseReason.NEW_SESSION_OPENED);
-
-    UUID sessionId = UUID.randomUUID();
-    DialogSession session = new DialogSession(sessionId, player.getUUID(), dialogId, startNode);
-    SessionStore.register(session);
-
     PlayerState playerState = SessionSupport.getOrCreatePlayerState(player);
     ConditionContext conditionContext = new ConditionContext(player, playerState, player.server);
+    UUID sessionId = UUID.randomUUID();
+    Optional<DialogNodeDefinition> enteredNode =
+        DialogNodeEntrance.resolve(definition, startNode, Optional.empty(), conditionContext);
+    traceRejectedNode(player, sessionId, dialogId, startNode, enteredNode);
+    if (enteredNode.isEmpty()) {
+      return null;
+    }
+
+    SessionStore.closeExisting(player, SessionType.DIALOG, SessionCloseReason.NEW_SESSION_OPENED);
+
+    DialogSession session =
+        new DialogSession(sessionId, player.getUUID(), dialogId, enteredNode.get().id());
+    SessionStore.register(session);
+    SessionSupport.recordTrace(
+        player, session, dialogId, TraceEventType.SESSION_OPENED, Optional.empty());
     sendNode(
         player,
         session,
-        playerState,
         conditionContext,
-        startNodeDefinition,
+        definition,
+        enteredNode.get(),
         DialogSessionPacketType.OPEN_DIALOG);
-    SessionSupport.recordTrace(
-        player, session, dialogId, TraceEventType.SESSION_OPENED, Optional.empty());
     return session;
   }
 
@@ -124,14 +133,22 @@ final class DialogSessionFlow {
       return;
     }
 
-    if (DialogChoiceMemory.isUnavailable(
+    if (DialogMemory.isConsumed(
         playerState, session.dialogId(), session.currentNodeId(), choice)) {
       SessionSupport.reject(player, session.sessionId(), SessionRejectionReason.UNKNOWN_CHOICE);
       return;
     }
 
-    DialogChoiceMemory.recordSelection(
-        playerState, session.dialogId(), session.currentNodeId(), choice);
+    if (DialogMemory.recordSelection(
+        playerState, session.dialogId(), session.currentNodeId(), choice)) {
+      SessionSupport.recordTrace(
+          player,
+          session.sessionId(),
+          session.dialogId(),
+          TraceEventType.MEMORY_RECORDED,
+          ConditionResult.NONE,
+          "choice '" + session.currentNodeId() + "/" + choiceId + "' selected");
+    }
 
     ActionContext actionContext = SessionSupport.actionContext(player, playerState, session);
     choice.actions().execute(actionContext);
@@ -147,8 +164,7 @@ final class DialogSessionFlow {
     }
 
     String nextNodeId = choice.next().get();
-    DialogNodeDefinition nextNode = definition.nodes().get(nextNodeId);
-    if (nextNode == null) {
+    if (!definition.nodes().containsKey(nextNodeId)) {
       log.warn(
           "{} submitDialogChoice: next node '{}' not found in dialog '{}' for session {}",
           Constants.LOG_PREFIX,
@@ -159,39 +175,81 @@ final class DialogSessionFlow {
       return;
     }
 
-    session.setCurrentNodeId(nextNodeId);
+    Optional<DialogNodeDefinition> enteredNode =
+        DialogNodeEntrance.resolve(
+            definition, nextNodeId, choice.fallbackNext(), conditionContext);
+    traceRejectedNode(player, session.sessionId(), session.dialogId(), nextNodeId, enteredNode);
+    if (enteredNode.isEmpty()) {
+      SessionStore.close(session, player, SessionCloseReason.PLAYER_CLOSED);
+      return;
+    }
+
+    session.setCurrentNodeId(enteredNode.get().id());
     sendNode(
         player,
         session,
-        playerState,
         conditionContext,
-        nextNode,
+        definition,
+        enteredNode.get(),
         DialogSessionPacketType.NAVIGATE_NODE);
+  }
+
+  private static void traceRejectedNode(
+      ServerPlayer player,
+      UUID sessionId,
+      ResourceLocation dialogId,
+      String requestedNodeId,
+      Optional<DialogNodeDefinition> enteredNode) {
+    if (enteredNode.isPresent() && enteredNode.get().id().equals(requestedNodeId)) {
+      return;
+    }
+
+    SessionSupport.recordTrace(
+        player,
+        sessionId,
+        dialogId,
+        TraceEventType.CONDITION_CHECKED,
+        ConditionResult.FAILED,
+        "node '"
+            + requestedNodeId
+            + "' not available, "
+            + enteredNode.map(node -> "entered '" + node.id() + "'").orElse("no fallback passed"));
   }
 
   private static void sendNode(
       ServerPlayer player,
       DialogSession session,
-      PlayerState playerState,
       ConditionContext conditionContext,
+      DialogDefinition definition,
       DialogNodeDefinition node,
       DialogSessionPacketType packetType) {
-    List<DialogChoiceDefinition> availableChoices =
-        DialogChoiceMemory.available(
-            playerState, session.dialogId(), session.currentNodeId(), node.choices());
-    List<String> allowedChoiceIds =
-        SessionSupport.filterAllowedChoiceIds(availableChoices, conditionContext);
+    // Must precede DialogMemory.recordVisit, or the first visit shows the second-visit variant.
+    Optional<DialogNodeVariant> variant =
+        ConditionalCandidate.firstMatch(node.variants(), conditionContext);
+
+    if (DialogMemory.recordVisit(conditionContext.playerState(), session.dialogId(), node.id())) {
+      SessionSupport.recordTrace(
+          player,
+          session.sessionId(),
+          session.dialogId(),
+          TraceEventType.MEMORY_RECORDED,
+          ConditionResult.NONE,
+          "node '" + node.id() + "' visited");
+    }
+
     NetworkHandlerManager.sendToPlayer(
         player,
         new DialogSessionPacket(
             session.sessionId(),
             packetType,
             packetType == DialogSessionPacketType.OPEN_DIALOG ? session.dialogId() : null,
-            session.currentNodeId(),
-            node.speakerKey(),
-            node.textKey(),
-            allowedChoiceIds,
-            SessionSupport.buildChoiceLabels(availableChoices, allowedChoiceIds),
+            node.id(),
+            variant.flatMap(DialogNodeVariant::speakerKey).orElse(node.speakerKey()),
+            variant.map(DialogNodeVariant::textKey).orElse(node.textKey()),
+            node.presentation()
+                .withDefaults(definition.presentation())
+                .withDefaultSizing(DialogConfig.getDialogSizing()),
+            DialogChoiceProjection.project(definition, node, conditionContext),
             Map.of(),
             session.revision()));
   }

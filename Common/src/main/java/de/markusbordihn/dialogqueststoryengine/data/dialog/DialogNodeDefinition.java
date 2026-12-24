@@ -19,21 +19,48 @@
 
 package de.markusbordihn.dialogqueststoryengine.data.dialog;
 
+import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionalCandidate;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 public record DialogNodeDefinition(
     String id,
     String speakerKey,
     String textKey,
     List<DialogChoiceDefinition> choices,
-    DialogPresentation presentation) {
+    DialogPresentation presentation,
+    ConditionGroup conditions,
+    Optional<String> fallbackNext,
+    List<DialogNodeVariant> variants) {
 
   public DialogNodeDefinition {
     choices = List.copyOf(choices);
+    variants = ConditionalCandidate.inEvaluationOrder(variants);
   }
 
   public DialogNodeDefinition(
       String id, String speakerKey, String textKey, List<DialogChoiceDefinition> choices) {
-    this(id, speakerKey, textKey, choices, DialogPresentation.EMPTY);
+    this(
+        id,
+        speakerKey,
+        textKey,
+        choices,
+        DialogPresentation.EMPTY,
+        ConditionGroup.ALWAYS_TRUE,
+        Optional.empty(),
+        List.of());
+  }
+
+  public Set<String> targetNodeIds() {
+    Set<String> targetNodeIds = new LinkedHashSet<>();
+    for (DialogChoiceDefinition choice : this.choices) {
+      choice.next().ifPresent(targetNodeIds::add);
+      choice.fallbackNext().ifPresent(targetNodeIds::add);
+    }
+    this.fallbackNext.ifPresent(targetNodeIds::add);
+    return targetNodeIds;
   }
 }

@@ -68,6 +68,17 @@ public record ResolvedLayout(
         resolvedOptions);
   }
 
+  public ResolvedLayout withAreas(Map<String, ThemeArea> changedAreas) {
+    return new ResolvedLayout(
+        this.themeId,
+        this.layoutId,
+        this.viewport,
+        changedAreas,
+        this.sprites,
+        this.colors,
+        this.options);
+  }
+
   public ThemeArea area(String name) {
     ThemeArea area = this.areas.get(name);
     if (area == null) {

@@ -73,6 +73,11 @@ public final class AreaTriggerTracker {
     }
   }
 
+  public static void rememberStartPosition(
+      UUID playerUuid, ResourceLocation dimension, BlockPos blockPos) {
+    handleBlockChange(playerUuid, dimension, blockPos, definition -> {});
+  }
+
   public static void forget(UUID playerUuid) {
     insideAreasByPlayer.remove(playerUuid);
   }

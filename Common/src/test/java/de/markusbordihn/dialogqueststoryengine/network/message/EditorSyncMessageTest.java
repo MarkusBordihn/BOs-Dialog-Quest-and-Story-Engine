@@ -62,6 +62,12 @@ class EditorSyncMessageTest {
         .toList();
   }
 
+  private static List<ResourceLocation> interactiveStories(int count) {
+    return IntStream.range(0, count)
+        .mapToObj(index -> new ResourceLocation("test", "interactive_story_" + index))
+        .toList();
+  }
+
   private static List<InteractionEntry> interactions(int count) {
     return IntStream.range(0, count)
         .mapToObj(
@@ -93,27 +99,32 @@ class EditorSyncMessageTest {
 
   @Test
   void pagedEditorContentArrivesCompletelyAndReplacesOlderContent() {
-    EditorContentClientData.apply(true, dialogs(3), quests(3));
+    EditorContentClientData.apply(true, dialogs(3), quests(3), interactiveStories(3));
     List<DialogSummary> dialogs = dialogs(EditorContentMessage.MAXIMUM_ENTRIES * 2 + 1);
     List<QuestSummary> quests = quests(5);
+    List<ResourceLocation> interactiveStories =
+        interactiveStories(EditorContentMessage.MAXIMUM_ENTRIES + 1);
 
-    List<EditorContentMessage> messages = EditorContentMessage.paged(dialogs, quests);
+    List<EditorContentMessage> messages =
+        EditorContentMessage.paged(dialogs, quests, interactiveStories);
     messages.forEach(message -> transfer(message).handleClient());
 
     assertEquals(3, messages.size());
     assertEquals(dialogs, EditorContentClientData.dialogs());
     assertEquals(quests, EditorContentClientData.quests());
+    assertEquals(interactiveStories, EditorContentClientData.interactiveStories());
   }
 
   @Test
   void emptyEditorContentStillClearsTheClient() {
-    EditorContentClientData.apply(true, dialogs(3), quests(3));
+    EditorContentClientData.apply(true, dialogs(3), quests(3), interactiveStories(3));
 
-    EditorContentMessage.paged(List.of(), List.of())
+    EditorContentMessage.paged(List.of(), List.of(), List.of())
         .forEach(message -> transfer(message).handleClient());
 
     assertTrue(EditorContentClientData.dialogs().isEmpty());
     assertTrue(EditorContentClientData.quests().isEmpty());
+    assertTrue(EditorContentClientData.interactiveStories().isEmpty());
   }
 
   @Test
@@ -145,7 +156,7 @@ class EditorSyncMessageTest {
   void oversizedPagesAreRefusedOnRead() {
     EditorContentMessage oversized =
         new EditorContentMessage(
-            true, dialogs(EditorContentMessage.MAXIMUM_ENTRIES + 1), List.of());
+            true, dialogs(EditorContentMessage.MAXIMUM_ENTRIES + 1), List.of(), List.of());
 
     assertThrows(DecoderException.class, () -> transfer(oversized));
   }

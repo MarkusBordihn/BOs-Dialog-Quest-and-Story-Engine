@@ -23,7 +23,7 @@ buildscript {
 
 apply plugin: 'java'
 
-def ghostRefScript = file(findProperty('ghostRefIndex') ?: '')
+def ghostRefScript = file("${findProperty('ghostRefIndex')}/gradle/ghost-ref-minecraft-${minecraft_version}.gradle")
 if (ghostRefScript.exists()) apply from: ghostRefScript
 
 subprojects {
@@ -45,8 +45,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.7'
-    distributionSha256Sum = '903bfc4bc7622323124054c10f509246212a1902948bdaf26c379cca8735e856'
+    gradleVersion = '8.14.9'
+    distributionSha256Sum = 'a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff'
     distributionType = Wrapper.DistributionType.BIN
   }
 
@@ -73,4 +73,15 @@ tasks.register('allGameTests') {
 
 if (clientRuntimeTestPluginAvailable) {
   apply plugin: 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
+
+  clientRuntimeTest {
+    runs {
+      clientTest {}
+      clientServerTest {
+        description = 'Runs the client tests against a dedicated server the test starts and stops.'
+        includeTests '*.DedicatedServerClientTest'
+        systemProperty 'dqse.dedicatedServerTest', 'true'
+      }
+    }
+  }
 }

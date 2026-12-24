@@ -19,12 +19,8 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.dialog;
 
-import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.client.screen.dialog.DialogScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.dialog.DialogSessionData;
-import de.markusbordihn.dialogqueststoryengine.client.screen.theme.LayoutContentKind;
-import de.markusbordihn.dialogqueststoryengine.client.screen.theme.LayoutScreenRegistry;
-import de.markusbordihn.dialogqueststoryengine.data.theme.Theme;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.DialogSessionPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.DialogSessionPacketType;
 import java.util.UUID;
@@ -32,9 +28,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
 public final class ClientDialogOpener {
-
-  private static final ResourceLocation DEFAULT_DIALOG_THEME_ID =
-      new ResourceLocation(Constants.MOD_ID, "default_dialog");
 
   private ClientDialogOpener() {}
 
@@ -50,7 +43,7 @@ public final class ClientDialogOpener {
     Minecraft minecraft = Minecraft.getInstance();
     if (minecraft.screen instanceof DialogScreen dialogScreen
         && sessionId.equals(dialogScreen.sessionId())) {
-      minecraft.execute(() -> minecraft.setScreen(null));
+      minecraft.setScreen(null);
     }
   }
 
@@ -63,35 +56,25 @@ public final class ClientDialogOpener {
   }
 
   private static void openFromPacket(DialogSessionPacket packet) {
-    Theme theme =
-        LayoutScreenRegistry.resolveTheme(DEFAULT_DIALOG_THEME_ID, LayoutContentKind.DIALOG);
-
-    DialogScreen.open(
-        new DialogSessionData(
-            packet.sessionId(),
-            packet.dialogId(),
-            packet.nodeId(),
-            packet.speakerKey(),
-            packet.textKey(),
-            packet.allowedChoiceIds(),
-            packet.choiceLabels(),
-            packet.revision()),
-        theme);
+    DialogScreen.open(sessionData(packet, packet.dialogId()));
   }
 
   private static void navigateCurrentScreen(DialogSessionPacket packet) {
-    Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.screen instanceof DialogScreen dialogScreen
+    if (Minecraft.getInstance().screen instanceof DialogScreen dialogScreen
         && packet.sessionId().equals(dialogScreen.sessionId())) {
-      minecraft.execute(
-          () ->
-              dialogScreen.navigateToNode(
-                  packet.nodeId(),
-                  packet.speakerKey(),
-                  packet.textKey(),
-                  packet.allowedChoiceIds(),
-                  packet.choiceLabels(),
-                  packet.revision()));
+      dialogScreen.navigateToNode(sessionData(packet, dialogScreen.dialogId()));
     }
+  }
+
+  private static DialogSessionData sessionData(
+      DialogSessionPacket packet, ResourceLocation dialogId) {
+    return new DialogSessionData(
+        packet.sessionId(),
+        dialogId,
+        packet.speakerKey(),
+        packet.textKey(),
+        packet.presentation(),
+        packet.choices(),
+        packet.revision());
   }
 }

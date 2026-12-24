@@ -99,12 +99,23 @@ class ConditionEditorSpecsTest {
     assertTrue(issues.isEmpty(), "field names must match the parser: " + issues);
 
     PlayerState matching = new PlayerState(UUID.randomUUID());
-    matching.setFact(FactScope.PLAYER, "dqse:my_fact", FactValue.of("true"));
+    matching.setFact(FactScope.PLAYER, "dqse:my_fact", FactValue.of(true));
     assertTrue(condition.evaluate(ConditionContext.ofTest(matching)));
 
     PlayerState other = new PlayerState(UUID.randomUUID());
-    other.setFact(FactScope.PLAYER, "dqse:my_fact", FactValue.of("false"));
+    other.setFact(FactScope.PLAYER, "dqse:my_fact", FactValue.of(false));
     assertFalse(condition.evaluate(ConditionContext.ofTest(other)));
+  }
+
+  @Test
+  void factEqualsKeepsTheTypeOfTheEnteredValue() {
+    JsonObject number = build(ConditionEditorSpecs.Kind.FACT_EQUALS, "coins", "3");
+    JsonObject decimal = build(ConditionEditorSpecs.Kind.FACT_EQUALS, "coins", "1.5");
+    JsonObject text = build(ConditionEditorSpecs.Kind.FACT_EQUALS, "coins", "gold");
+
+    assertTrue(number.getAsJsonPrimitive("value").isNumber());
+    assertEquals(1.5, decimal.get("value").getAsDouble());
+    assertTrue(text.getAsJsonPrimitive("value").isString());
   }
 
   @Test

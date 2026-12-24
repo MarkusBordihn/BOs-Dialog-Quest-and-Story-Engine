@@ -27,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
@@ -92,6 +93,6 @@ public record RemoveFactAction(FactScope scope, String fact) implements Action {
       return;
     }
 
-    actionContext.playerState().removeFact(this.scope, this.fact);
+    PlayerStateService.removeFact(actionContext.playerState(), this.scope, this.fact);
   }
 }

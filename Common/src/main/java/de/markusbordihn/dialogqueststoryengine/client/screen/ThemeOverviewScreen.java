@@ -27,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Scale
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
 import de.markusbordihn.dialogqueststoryengine.data.theme.Theme;
 import de.markusbordihn.dialogqueststoryengine.theme.ThemeClientRegistry;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -67,10 +68,12 @@ public class ThemeOverviewScreen extends BaseScreen {
     table.addColumn("column.layout", 0.25f);
     table.setEntryHeight(20);
     table.setEntryRenderer(this::renderEntry);
+    table.setEntryName(theme -> theme.id().toString());
     table.setSearchable(theme -> theme.id() + " " + theme.layoutId());
     table.setItems(
         ThemeClientRegistry.ids().stream()
             .map(id -> ThemeClientRegistry.get(id).orElseThrow())
+            .sorted(Comparator.comparing(theme -> theme.id().toString()))
             .toList());
     this.addWidget(table);
   }

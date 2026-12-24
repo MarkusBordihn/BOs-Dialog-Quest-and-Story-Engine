@@ -29,6 +29,10 @@ import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinitio
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogMood;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogSizing;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogStyle;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogThemeReference;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.logic.action.BuiltinActions;
@@ -404,5 +408,125 @@ class DialogContentParserTest {
     assertTrue(
         result.issues().stream().anyMatch(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE));
     assertTrue(result.value().get().nodes().get("root").presentation().mood().isEmpty());
+  }
+
+  private ParseResult<DialogDefinition> parseWithDialogTheme(String theme) {
+    return DialogContentParser.parse(
+        TEST_ID,
+        TEST_FILE,
+        this.json(
+            """
+        {
+          "schema": 1,
+          "start_node": "root",
+          "presentation": {"theme": "%s", "portrait": "test:guard.png"},
+          "nodes": {
+            "root": {
+              "speaker_key": "npc.elder",
+              "text_key": "dialog.test.root",
+              "choices": [{"id": "bye", "label_key": "dialog.test.bye", "close": true}]
+            }
+          }
+        }
+        """
+                .formatted(theme)));
+  }
+
+  @Test
+  void themeWithoutNamespaceIsAStandardStyle() {
+    ParseResult<DialogDefinition> result = this.parseWithDialogTheme("ornate");
+
+    assertTrue(result.issues().isEmpty(), () -> result.issues().toString());
+    assertEquals(
+        Optional.of(DialogThemeReference.standard(DialogStyle.ORNATE)),
+        result.value().get().presentation().theme());
+  }
+
+  @Test
+  void themeWithNamespaceIsACustomTheme() {
+    ParseResult<DialogDefinition> result = this.parseWithDialogTheme("my_pack:village/smith");
+
+    assertTrue(result.issues().isEmpty(), () -> result.issues().toString());
+    assertEquals(
+        Optional.of(
+            DialogThemeReference.custom(new ResourceLocation("my_pack", "village/smith"))),
+        result.value().get().presentation().theme());
+  }
+
+  @Test
+  void unknownStandardStyleIsReported() {
+    ParseResult<DialogDefinition> result = this.parseWithDialogTheme("sparkling");
+
+    assertTrue(
+        result.issues().stream().anyMatch(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE));
+  }
+
+  @Test
+  void nodePresentationOverridesSingleDialogDefaults() {
+    DialogPresentation dialogPresentation =
+        this.parseWithDialogTheme("dungeon").value().get().presentation();
+    DialogPresentation nodePresentation =
+        DialogPresentation.themed(DialogThemeReference.standard(DialogStyle.TAVERN));
+
+    DialogPresentation shownPresentation = nodePresentation.withDefaults(dialogPresentation);
+
+    assertEquals(nodePresentation.theme(), shownPresentation.theme());
+    assertEquals(dialogPresentation.portrait(), shownPresentation.portrait());
+  }
+
+  private ParseResult<DialogDefinition> parseWithPresentation(String presentation) {
+    return DialogContentParser.parse(
+        TEST_ID,
+        TEST_FILE,
+        this.json(
+            """
+        {
+          "schema": 1,
+          "start_node": "root",
+          "presentation": %s,
+          "nodes": {
+            "root": {"speaker_key": "npc.elder", "text_key": "dialog.test.root", "choices": []}
+          }
+        }
+        """
+                .formatted(presentation)));
+  }
+
+  @Test
+  void sizeHeightAndCloseButtonAreRead() {
+    ParseResult<DialogDefinition> result =
+        this.parseWithPresentation(
+            "{\"size\": \"fixed\", \"height\": 180, \"close_button\": false}");
+
+    assertTrue(result.issues().isEmpty(), () -> result.issues().toString());
+    DialogPresentation presentation = result.value().get().presentation();
+    assertEquals(Optional.of(DialogSizing.FIXED), presentation.sizing());
+    assertEquals(Optional.of(180), presentation.height());
+    assertEquals(Optional.of(false), presentation.closeButton());
+  }
+
+  @Test
+  void presentationWithoutSizeUsesTheConfiguredDefault() {
+    DialogPresentation undecided = DialogPresentation.EMPTY;
+    DialogPresentation dynamic = undecided.withDefaultSizing(DialogSizing.DYNAMIC);
+
+    assertEquals(
+        Optional.of(DialogSizing.FIXED),
+        undecided.withDefaultSizing(DialogSizing.FIXED).sizing());
+    assertEquals(
+        Optional.of(DialogSizing.DYNAMIC),
+        dynamic.withDefaultSizing(DialogSizing.FIXED).sizing());
+  }
+
+  @Test
+  void invalidSizeValuesAreReported() {
+    ParseResult<DialogDefinition> result =
+        this.parseWithPresentation("{\"size\": \"huge\", \"height\": 0}");
+
+    assertEquals(
+        2,
+        result.issues().stream()
+            .filter(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE)
+            .count());
   }
 }

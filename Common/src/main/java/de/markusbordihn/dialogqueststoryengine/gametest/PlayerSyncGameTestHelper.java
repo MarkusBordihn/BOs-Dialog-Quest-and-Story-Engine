@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.gametest;
 
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.data.condition.WeatherState;
 import de.markusbordihn.dialogqueststoryengine.data.editor.QuestSummary;
 import de.markusbordihn.dialogqueststoryengine.data.marker.ClientMarker;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerAppearance;
@@ -29,7 +30,12 @@ import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.MarkerSavedData;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.GroupOperator;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.ExperienceLevelCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.TimeOfDayCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.WeatherCondition;
 import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
 import de.markusbordihn.dialogqueststoryengine.network.message.EditorContentMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.marker.MarkerSyncPacket;
@@ -41,12 +47,17 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 public class PlayerSyncGameTestHelper {
 
   private static final String RELOG_FACT = "test.survives_relog";
   private static final int FAR_AWAY_BLOCKS = 4096;
+  private static final int NOON = 6000;
+  private static final int NIGHT_START = 13000;
+  private static final int NIGHT_END = 23000;
+  private static final int REQUIRED_LEVEL = 5;
 
   private PlayerSyncGameTestHelper() {}
 
@@ -109,6 +120,78 @@ public class PlayerSyncGameTestHelper {
     }
   }
 
+  public static void markersFollowTimeWeatherAndLevel(GameTestHelper helper) {
+    ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    PlayerLifecycle.handleJoin(player);
+    ServerLevel level = helper.getLevel();
+    long previousDayTime = level.getDayTime();
+    float previousRainLevel = level.getRainLevel(1);
+    ResourceLocation nightId = new ResourceLocation("test", "marker_night");
+    ResourceLocation rainId = new ResourceLocation("test", "marker_rain");
+    ResourceLocation levelId = new ResourceLocation("test", "marker_level");
+    BlockPos position = helper.absolutePos(BlockPos.ZERO);
+    MarkerSavedData savedData = MarkerSavedData.get(player.server);
+    savedData.register(
+        blockMarker(
+            player, nightId, position, new TimeOfDayCondition(NIGHT_START, NIGHT_END)));
+    savedData.register(
+        blockMarker(player, rainId, position, new WeatherCondition(WeatherState.RAIN)));
+    savedData.register(
+        blockMarker(
+            player,
+            levelId,
+            position,
+            new ExperienceLevelCondition(REQUIRED_LEVEL, Integer.MAX_VALUE)));
+    CapturingNetworkTestHandler network = CapturingNetworkTestHandler.install();
+    try {
+      player.setPos(position.getX(), position.getY(), position.getZ());
+      level.setDayTime(NOON);
+      level.setRainLevel(0);
+      MarkerSync.handleServerTick(player.server);
+      network.clear();
+      MarkerSync.handleServerTick(player.server);
+      GameTestHelpers.assertTrue(
+          helper, "Nothing is sent while the world stays", !network.has(MarkerSyncPacket.class));
+
+      level.setDayTime(NIGHT_START);
+      assertMarkersAdded(helper, player, network, nightId);
+      level.setRainLevel(1);
+      assertMarkersAdded(helper, player, network, rainId);
+      player.experienceLevel = REQUIRED_LEVEL;
+      assertMarkersAdded(helper, player, network, levelId);
+
+      level.setDayTime(NOON);
+      MarkerSync.handleServerTick(player.server);
+      GameTestHelpers.assertEquals(
+          helper,
+          "Only the night marker is removed at noon",
+          List.of(nightId),
+          List.copyOf(network.last(MarkerSyncPacket.class).removedMarkerIds()));
+    } finally {
+      network.restore();
+      level.setDayTime(previousDayTime);
+      level.setRainLevel(previousRainLevel);
+      savedData.remove(nightId);
+      savedData.remove(rainId);
+      savedData.remove(levelId);
+      PlayerLifecycle.handleLeave(player);
+    }
+  }
+
+  private static void assertMarkersAdded(
+      GameTestHelper helper,
+      ServerPlayer player,
+      CapturingNetworkTestHandler network,
+      ResourceLocation markerId) {
+    network.clear();
+    MarkerSync.handleServerTick(player.server);
+    GameTestHelpers.assertEquals(
+        helper,
+        "Only the marker of the changed condition is sent",
+        List.of(markerId),
+        markerIds(network.last(MarkerSyncPacket.class)));
+  }
+
   public static void editorReceivesServerContent(GameTestHelper helper) {
     ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
     CapturingNetworkTestHandler network = CapturingNetworkTestHandler.install();
@@ -135,7 +218,7 @@ public class PlayerSyncGameTestHelper {
   }
 
   private static MarkerDefinition blockMarker(
-      ServerPlayer player, ResourceLocation id, BlockPos blockPos) {
+      ServerPlayer player, ResourceLocation id, BlockPos blockPos, Condition... conditions) {
     return new MarkerDefinition(
         id,
         1,
@@ -143,7 +226,7 @@ public class PlayerSyncGameTestHelper {
         new MarkerTarget.BlockTarget(player.level().dimension().location(), blockPos),
         MarkerAppearance.DEFAULT,
         Optional.empty(),
-        ConditionGroup.ALWAYS_TRUE,
+        new ConditionGroup(GroupOperator.ALL, List.of(conditions)),
         MarkerSource.COMMAND);
   }
 }

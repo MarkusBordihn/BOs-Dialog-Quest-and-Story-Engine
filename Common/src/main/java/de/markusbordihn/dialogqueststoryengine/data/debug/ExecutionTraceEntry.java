@@ -32,11 +32,34 @@ public record ExecutionTraceEntry(
     ConditionResult conditionResult,
     List<String> actionsExecuted,
     Optional<String> choiceId,
-    Optional<String> errorMessage) {
+    Optional<String> errorMessage,
+    Optional<String> detail) {
 
   public ExecutionTraceEntry {
     actionsExecuted = actionsExecuted == null ? List.of() : List.copyOf(actionsExecuted);
     choiceId = choiceId != null ? choiceId : Optional.empty();
     errorMessage = errorMessage != null ? errorMessage : Optional.empty();
+    detail = detail != null ? detail : Optional.empty();
+  }
+
+  public ExecutionTraceEntry(
+      long timestamp,
+      UUID sessionId,
+      ResourceLocation contentId,
+      TraceEventType eventType,
+      ConditionResult conditionResult,
+      List<String> actionsExecuted,
+      Optional<String> choiceId,
+      Optional<String> errorMessage) {
+    this(
+        timestamp,
+        sessionId,
+        contentId,
+        eventType,
+        conditionResult,
+        actionsExecuted,
+        choiceId,
+        errorMessage,
+        Optional.empty());
   }
 }

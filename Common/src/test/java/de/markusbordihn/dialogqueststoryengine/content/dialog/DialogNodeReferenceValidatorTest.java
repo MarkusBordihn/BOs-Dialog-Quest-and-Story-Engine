@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
@@ -65,6 +66,27 @@ class DialogNodeReferenceValidatorTest {
     assertEquals(1, issues.size());
     assertEquals(IssueCode.MISSING_DIALOG_NODE, issues.get(0).code());
     assertEquals(TEST_ID, issues.get(0).id());
+  }
+
+  @Test
+  void detectsMissingFallbackNodeReference() {
+    DialogNodeDefinition node =
+        new DialogNodeDefinition(
+            "root",
+            "npc.name",
+            "dialog.text",
+            List.of(),
+            DialogPresentation.EMPTY,
+            ConditionGroup.ALWAYS_TRUE,
+            Optional.of("nonexistent"),
+            List.of());
+    DialogDefinition dialog = new DialogDefinition(TEST_ID, 1, "root", Map.of("root", node));
+    DialogContentRegistry.replaceAll(Map.of(TEST_ID, dialog));
+
+    List<ContentIssue> issues = new DialogNodeReferenceValidator().validate();
+
+    assertEquals(
+        List.of(IssueCode.MISSING_DIALOG_NODE), issues.stream().map(ContentIssue::code).toList());
   }
 
   @Test

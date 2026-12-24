@@ -62,6 +62,12 @@ loom {
       ideConfigGenerated(true)
       runDir("run")
     }
+    serverTest {
+      server()
+      setConfigName("Fabric Server Test")
+      ideConfigGenerated(false)
+      runDir("run/servertest")
+    }
     gameTest {
       server()
       name "Game Test"

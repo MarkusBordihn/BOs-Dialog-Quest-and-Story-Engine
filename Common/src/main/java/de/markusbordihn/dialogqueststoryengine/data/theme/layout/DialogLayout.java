@@ -44,8 +44,46 @@ public record DialogLayout(ResolvedLayout base) {
         .orElseGet(() -> this.base.area(ThemeSlots.TEXT));
   }
 
+  public Optional<ThemeArea> portrait() {
+    return this.base.optionalArea(ThemeSlots.PORTRAIT);
+  }
+
+  public Optional<ThemeArea> portraitFrameArea() {
+    return this.base.optionalArea(ThemeSlots.PORTRAIT_FRAME);
+  }
+
+  public Optional<ThemeSprite> portraitFrame() {
+    return this.base.sprite(ThemeSlots.PORTRAIT_FRAME);
+  }
+
+  public Optional<ThemeArea> scene() {
+    return this.base.optionalArea(ThemeSlots.SCENE);
+  }
+
+  public ThemeArea backgroundArea() {
+    return this.base
+        .optionalArea(ThemeSlots.BACKGROUND)
+        .orElseGet(() -> this.base.viewport().logicalArea());
+  }
+
   public Optional<ThemeSprite> background() {
     return this.base.sprite(ThemeSlots.BACKGROUND);
+  }
+
+  public Optional<ThemeArea> textPanelArea() {
+    return this.base.optionalArea(ThemeSlots.TEXT_PANEL);
+  }
+
+  public Optional<ThemeSprite> textPanel() {
+    return this.base.sprite(ThemeSlots.TEXT_PANEL);
+  }
+
+  public Optional<ThemeArea> choicesPanelArea() {
+    return this.base.optionalArea(ThemeSlots.CHOICES_PANEL);
+  }
+
+  public Optional<ThemeSprite> choicesPanel() {
+    return this.base.sprite(ThemeSlots.CHOICES_PANEL);
   }
 
   public Optional<ThemeSprite> frame() {

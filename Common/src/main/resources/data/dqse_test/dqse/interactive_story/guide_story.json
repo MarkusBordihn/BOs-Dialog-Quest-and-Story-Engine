@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "display_story_id": "dqse_example:builtin_intro",
+  "on_open": [
+    {
+      "type": "dqse:set_fact",
+      "scope": "player",
+      "fact": "dqse_test.story_opened",
+      "value": true
+    }
+  ],
+  "choices": [
+    {
+      "id": "accept",
+      "label_key": "test.story.guide_story.choice.accept",
+      "actions": [
+        {
+          "type": "dqse:set_fact",
+          "scope": "player",
+          "fact": "dqse_test.story_choice",
+          "value": "accept"
+        },
+        {"type": "dqse:send_message", "message": "Story choice accepted."}
+      ]
+    },
+    {
+      "id": "secret",
+      "label_key": "test.story.guide_story.choice.secret",
+      "conditions": [
+        {
+          "type": "dqse:fact_equals",
+          "scope": "player",
+          "fact": "dqse_test.story_secret",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "dqse:set_fact",
+          "scope": "player",
+          "fact": "dqse_test.story_choice",
+          "value": "secret"
+        }
+      ]
+    }
+  ]
+}

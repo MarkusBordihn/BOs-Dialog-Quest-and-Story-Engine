@@ -34,6 +34,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -49,59 +50,53 @@ public class InteractionWandItem extends Item {
     super(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
   }
 
-  @Override
-  public InteractionResult useOn(UseOnContext context) {
-    Player player = context.getPlayer();
-    Level level = context.getLevel();
-    if (player == null) {
-      return InteractionResult.PASS;
-    }
-    if (level.isClientSide()) {
-      return InteractionResult.SUCCESS;
-    }
+  public static InteractionResult openBlockEditor(
+      ServerPlayer player, Level level, BlockPos blockPos) {
+    TargetKind kind =
+        level.getBlockEntity(blockPos) != null ? TargetKind.BLOCK_ENTITY : TargetKind.BLOCK;
+    return openEditor(
+        player, BlockUUID.fromBlockPos(level.dimension(), blockPos), kind, level, blockPos);
+  }
+
+  public static InteractionResult openEntityEditor(ServerPlayer player, Entity target) {
+    return openEditor(player, target.getUUID(), TargetKind.ENTITY, target.level(), null);
+  }
+
+  private static InteractionResult openEditor(
+      ServerPlayer player, UUID targetId, TargetKind kind, Level level, BlockPos blockPos) {
     if (!player.hasPermissions(2)) {
       player.sendSystemMessage(
           Component.literal("Insufficient permissions.").withStyle(ChatFormatting.RED));
       return InteractionResult.FAIL;
     }
 
-    BlockPos blockPos = context.getClickedPos();
-    UUID targetId = BlockUUID.fromBlockPos(level.dimension(), blockPos);
-    TargetKind kind =
-        level.getBlockEntity(blockPos) != null ? TargetKind.BLOCK_ENTITY : TargetKind.BLOCK;
-
     List<InteractionEntry> existing =
-        InteractionSavedData.get(((ServerPlayer) player).server).getInteractionsForTarget(targetId);
-    EditorContentSync.send((ServerPlayer) player);
+        InteractionSavedData.get(player.server).getInteractionsForTarget(targetId);
+    EditorContentSync.send(player);
     NetworkHandlerManager.sendToPlayer(
-        (ServerPlayer) player,
+        player,
         new InteractionListMessage(
             existing, targetId, kind, level.dimension().location(), blockPos));
     return InteractionResult.SUCCESS;
   }
 
   @Override
+  public InteractionResult useOn(UseOnContext context) {
+    if (context.getPlayer() == null) {
+      return InteractionResult.PASS;
+    }
+
+    return context.getPlayer() instanceof ServerPlayer serverPlayer
+        ? openBlockEditor(serverPlayer, context.getLevel(), context.getClickedPos())
+        : InteractionResult.SUCCESS;
+  }
+
+  @Override
   public InteractionResult interactLivingEntity(
       ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-    if (player.level().isClientSide()) {
-      return InteractionResult.SUCCESS;
-    }
-    if (!player.hasPermissions(2)) {
-      player.sendSystemMessage(
-          Component.literal("Insufficient permissions.").withStyle(ChatFormatting.RED));
-      return InteractionResult.FAIL;
-    }
-
-    UUID targetId = target.getUUID();
-
-    List<InteractionEntry> existing =
-        InteractionSavedData.get(((ServerPlayer) player).server).getInteractionsForTarget(targetId);
-    EditorContentSync.send((ServerPlayer) player);
-    NetworkHandlerManager.sendToPlayer(
-        (ServerPlayer) player,
-        new InteractionListMessage(
-            existing, targetId, TargetKind.ENTITY, target.level().dimension().location(), null));
-    return InteractionResult.SUCCESS;
+    return player instanceof ServerPlayer serverPlayer
+        ? openEntityEditor(serverPlayer, target)
+        : InteractionResult.SUCCESS;
   }
 
   @Override

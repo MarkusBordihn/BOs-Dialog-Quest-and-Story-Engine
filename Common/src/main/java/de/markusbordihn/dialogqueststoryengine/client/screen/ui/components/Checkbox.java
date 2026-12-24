@@ -19,11 +19,14 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
 public class Checkbox extends AbstractButton {
@@ -86,6 +89,11 @@ public class Checkbox extends AbstractButton {
     if (this.onChange != null) {
       this.onChange.accept(this.checked);
     }
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    return List.of(VanillaWidgetView.checkbox(this, this.label, this.checked));
   }
 
   @Override

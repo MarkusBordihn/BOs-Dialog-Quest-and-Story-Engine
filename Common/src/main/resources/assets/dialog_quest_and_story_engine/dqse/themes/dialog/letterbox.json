@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "layout": "dqse:dialog_letterbox",
+  "logical_width": 427,
+  "logical_height": 240,
+  "max_scale": 1,
+  "anchor": "bottom",
+  "growth": "up",
+  "areas": {
+    "background": {"x": 0, "y": 166, "width": 427, "height": 70},
+    "speaker": {"x": 27, "y": 171, "width": 92, "height": 12},
+    "text": {"x": 24, "y": 190, "width": 384, "height": 40},
+    "choices": {"x": 280, "y": 110, "width": 130, "height": 56},
+    "choices_panel": {"x": 274, "y": 107, "width": 145, "height": 63}
+  },
+  "sprites": {
+    "background": {
+      "texture": "dialog_quest_and_story_engine:textures/gui/dialog/letterbox.png",
+      "texture_width": 427,
+      "texture_height": 62,
+      "source_width": 427,
+      "source_height": 62,
+      "scaling": "nine_slice",
+      "border": {"top": 24, "bottom": 6}
+    },
+    "choices_panel": {
+      "texture": "dialog_quest_and_story_engine:textures/gui/dialog/letterbox_choices.png",
+      "texture_width": 145,
+      "texture_height": 46,
+      "source_width": 145,
+      "source_height": 46,
+      "scaling": "nine_slice",
+      "border": {"top": 7, "bottom": 7}
+    }
+  },
+  "colors": {
+    "accent": "#FFE08A",
+    "on_surface": "#F4F4F8",
+    "on_surface_muted": "#B8BEDC"
+  },
+  "options": {
+    "speaker_alignment": "left",
+    "show_close_button": true
+  }
+}

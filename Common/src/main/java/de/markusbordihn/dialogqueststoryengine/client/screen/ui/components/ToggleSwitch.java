@@ -19,11 +19,15 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class ToggleSwitch extends AbstractButton {
 
@@ -76,6 +80,12 @@ public class ToggleSwitch extends AbstractButton {
     if (this.onChange != null) {
       this.onChange.accept(this.toggled);
     }
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    Component text = Component.literal(this.label != null ? this.label : "");
+    return List.of(VanillaWidgetView.checkbox(this, text, this.toggled));
   }
 
   @Override

@@ -23,22 +23,33 @@ import de.markusbordihn.dialogqueststoryengine.data.editor.DialogSummary;
 import de.markusbordihn.dialogqueststoryengine.data.editor.QuestSummary;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 
 public final class EditorContentClientData {
 
   private static final List<DialogSummary> dialogs = new ArrayList<>();
   private static final List<QuestSummary> quests = new ArrayList<>();
+  private static final List<ResourceLocation> interactiveStories = new ArrayList<>();
 
   private EditorContentClientData() {}
 
   public static synchronized void apply(
-      boolean reset, List<DialogSummary> dialogPage, List<QuestSummary> questPage) {
+      boolean reset,
+      List<DialogSummary> dialogPage,
+      List<QuestSummary> questPage,
+      List<ResourceLocation> interactiveStoryPage) {
     if (reset) {
       dialogs.clear();
       quests.clear();
+      interactiveStories.clear();
     }
     dialogs.addAll(dialogPage);
     quests.addAll(questPage);
+    interactiveStories.addAll(interactiveStoryPage);
+  }
+
+  public static synchronized List<ResourceLocation> interactiveStories() {
+    return List.copyOf(interactiveStories);
   }
 
   public static synchronized List<DialogSummary> dialogs() {

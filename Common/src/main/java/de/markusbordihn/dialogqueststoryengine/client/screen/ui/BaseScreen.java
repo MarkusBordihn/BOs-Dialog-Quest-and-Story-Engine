@@ -23,6 +23,7 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BottomBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScrollPanel;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TitleBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Tooltip;
 import java.util.ArrayDeque;
@@ -31,11 +32,13 @@ import java.util.Deque;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-public abstract class BaseScreen extends Panel {
+public abstract class BaseScreen extends ScrollPanel {
 
   protected static final int BREADCRUMB_HEIGHT = 16;
   protected static final int TITLE_BAR_HEIGHT = 16;
@@ -60,7 +63,6 @@ public abstract class BaseScreen extends Panel {
 
   protected BaseScreen() {
     super(0, 0, 0, 0);
-    this.clipChildren = false;
   }
 
   public static void closeAll() {
@@ -235,6 +237,56 @@ public abstract class BaseScreen extends Panel {
   }
 
   @Override
+  protected int getScrollAreaY() {
+    return this.getY() + TITLE_BAR_HEIGHT + 1;
+  }
+
+  @Override
+  protected int getScrollAreaHeight() {
+    return this.height - TITLE_BAR_HEIGHT - 2;
+  }
+
+  @Override
+  protected void alignWidgets() {
+    this.contentHeight = 0;
+    for (Widget child : this.children) {
+      this.contentHeight = Math.max(this.contentHeight, child.posY + child.getHeight());
+    }
+    this.setScrollY(this.scrollY);
+  }
+
+  private boolean isInScrollArea(int top, int bottom) {
+    return top >= this.getScrollAreaY()
+        && bottom <= this.getScrollAreaY() + this.getScrollAreaHeight();
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    if (this.overlayPanel != null && this.overlayPanel.isVisible()) {
+      return this.overlayPanel.vanillaViews();
+    }
+
+    List<AbstractWidget> views = new ArrayList<>();
+    for (Widget bar : new Widget[] {this.breadcrumbBar, this.titleBar, this.bottomBar}) {
+      if (bar != null) {
+        views.addAll(bar.vanillaViews());
+      }
+    }
+    Panel modal = this.activeModal();
+    if (modal != null) {
+      views.addAll(modal.vanillaViews());
+      return views;
+    }
+
+    for (AbstractWidget view : super.vanillaViews()) {
+      if (this.isInScrollArea(view.getY(), view.getY() + view.getHeight())) {
+        views.add(view);
+      }
+    }
+    return views;
+  }
+
+  @Override
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     super.render(graphics, mouseX, mouseY, partialTick);
 
@@ -265,7 +317,10 @@ public abstract class BaseScreen extends Panel {
   }
 
   private void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-    Widget candidate = findDeepestHoveredWithTooltip(this, mouseX, mouseY);
+    Widget candidate =
+        this.isInScrollArea(mouseY, mouseY)
+            ? findDeepestHoveredWithTooltip(this, mouseX, mouseY)
+            : null;
     if (candidate == null) {
       this.tooltipCandidate = null;
       this.tooltipHoverTicks = 0;
@@ -337,7 +392,8 @@ public abstract class BaseScreen extends Panel {
       }
     }
 
-    return super.mouseClicked(mouseX, mouseY, button);
+    return this.isInScrollArea((int) mouseY, (int) mouseY)
+        && super.mouseClicked(mouseX, mouseY, button);
   }
 
   @Override
@@ -416,10 +472,9 @@ public abstract class BaseScreen extends Panel {
 
   @Override
   public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-    if (this.overlayPanel != null
-        && this.overlayPanel.isVisible()
-        && this.overlayPanel.isMouseOver(mouseX, mouseY)) {
-      return this.overlayPanel.mouseScrolled(mouseX, mouseY, delta);
+    if (this.overlayPanel != null && this.overlayPanel.isVisible()) {
+      return !this.overlayPanel.isMouseOver(mouseX, mouseY)
+          || this.overlayPanel.mouseScrolled(mouseX, mouseY, delta);
     }
     Panel top = this.activeModal();
     return top != null && top.isVisible()
@@ -475,41 +530,41 @@ public abstract class BaseScreen extends Panel {
       this.baseScreen.renderOverlays(graphics, mouseX, mouseY, partialTick);
     }
 
+    // Minecraft 1.20.1 exposes widgets to test and accessibility tools only through children().
+    @Override
+    public List<? extends GuiEventListener> children() {
+      return this.baseScreen.vanillaViews();
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-      return this.baseScreen.mouseClicked(mouseX, mouseY, button)
-          || super.mouseClicked(mouseX, mouseY, button);
+      return this.baseScreen.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-      return this.baseScreen.mouseReleased(mouseX, mouseY, button)
-          || super.mouseReleased(mouseX, mouseY, button);
+      return this.baseScreen.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseDragged(
         double mouseX, double mouseY, int button, double dragX, double dragY) {
-      return this.baseScreen.mouseDragged(mouseX, mouseY, button, dragX, dragY)
-          || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+      return this.baseScreen.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-      return this.baseScreen.mouseScrolled(mouseX, mouseY, delta)
-          || super.mouseScrolled(mouseX, mouseY, delta);
+      return this.baseScreen.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-      return this.baseScreen.keyPressed(keyCode, scanCode, modifiers)
-          || super.keyPressed(keyCode, scanCode, modifiers);
+      return this.baseScreen.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-      return this.baseScreen.charTyped(codePoint, modifiers)
-          || super.charTyped(codePoint, modifiers);
+      return this.baseScreen.charTyped(codePoint, modifiers);
     }
 
     @Override

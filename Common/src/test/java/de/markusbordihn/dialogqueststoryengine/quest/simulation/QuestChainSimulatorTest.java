@@ -25,7 +25,9 @@ import com.google.gson.JsonParser;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.content.DialogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionBinding;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepState;
@@ -262,6 +264,49 @@ class QuestChainSimulatorTest {
             List.of(
                 dialogOpener("open_guide", GUIDE_DIALOG),
                 dialogOpener("open_courier", COURIER_DIALOG)));
+
+    assertEquals(QuestOutcome.COMPLETED, results.get(INTRO_QUEST).outcome());
+  }
+
+  @Test
+  void questIsReachedThroughInteractionDialogsAndFallbackNodes() {
+    QuestDefinition intro = quest(INTRO_QUEST, QuestPrerequisites.NONE, manualStep("visit"));
+    Condition visitIsActive =
+        new QuestStepStateCondition(INTRO_QUEST, "visit", StepState.ACTIVE);
+    DialogNodeDefinition reportNode =
+        new DialogNodeDefinition(
+            "start",
+            "speaker",
+            "text",
+            List.of(
+                choice(
+                    "advance_visit", null, new AdvanceQuestStepAction(INTRO_QUEST, "visit", 1))),
+            DialogPresentation.EMPTY,
+            new ConditionGroup(GroupOperator.ALL, List.of(visitIsActive)),
+            Optional.of("offer"),
+            List.of());
+    DialogNodeDefinition offerNode =
+        new DialogNodeDefinition(
+            "offer",
+            "speaker",
+            "text",
+            List.of(choice("start_intro", null, new StartQuestAction(INTRO_QUEST))));
+    DialogDefinition guide =
+        new DialogDefinition(
+            GUIDE_DIALOG, 1, "start", Map.of("start", reportNode, "offer", offerNode));
+    InteractionDefinition router =
+        new InteractionDefinition(
+            new ResourceLocation("test", "router"),
+            1,
+            InteractionEventType.ON_ITEM_USE,
+            InteractionBinding.UnboundBinding.INSTANCE,
+            ConditionGroup.ALWAYS_TRUE,
+            ActionList.EMPTY,
+            false,
+            List.of(new DialogEntry(GUIDE_DIALOG, ConditionGroup.ALWAYS_TRUE, 0)));
+
+    Map<ResourceLocation, QuestSimulationResult> results =
+        this.simulateWithRegistry(List.of(intro), List.of(guide), List.of(router));
 
     assertEquals(QuestOutcome.COMPLETED, results.get(INTRO_QUEST).outcome());
   }

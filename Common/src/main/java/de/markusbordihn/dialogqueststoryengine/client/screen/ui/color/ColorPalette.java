@@ -106,6 +106,10 @@ public record ColorPalette(
     return darken(this.surfaceContainer, 0.35f);
   }
 
+  public int screenBar() {
+    return this.dark ? (this.outline & 0x00FFFFFF) | 0x30000000 : this.surface;
+  }
+
   public int scrollTrack() {
     return (this.outline & 0x00FFFFFF) | 0x60000000;
   }

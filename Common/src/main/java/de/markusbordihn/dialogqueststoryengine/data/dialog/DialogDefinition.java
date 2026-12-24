@@ -20,12 +20,23 @@
 package de.markusbordihn.dialogqueststoryengine.data.dialog;
 
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 
 public record DialogDefinition(
-    ResourceLocation id, int schema, String startNode, Map<String, DialogNodeDefinition> nodes) {
+    ResourceLocation id,
+    int schema,
+    String startNode,
+    Map<String, DialogNodeDefinition> nodes,
+    Optional<UnavailableChoiceMode> unavailableChoices,
+    DialogPresentation presentation) {
 
   public DialogDefinition {
     nodes = Map.copyOf(nodes);
+  }
+
+  public DialogDefinition(
+      ResourceLocation id, int schema, String startNode, Map<String, DialogNodeDefinition> nodes) {
+    this(id, schema, startNode, nodes, Optional.empty(), DialogPresentation.EMPTY);
   }
 }

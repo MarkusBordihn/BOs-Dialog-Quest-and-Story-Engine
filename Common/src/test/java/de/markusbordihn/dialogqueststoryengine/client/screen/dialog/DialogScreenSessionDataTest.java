@@ -20,11 +20,15 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.dialog;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDisplayEntry;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
@@ -34,51 +38,48 @@ class DialogScreenSessionDataTest {
   private static final UUID SESSION_ID = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
   private static final ResourceLocation DIALOG_ID = new ResourceLocation("test", "intro");
 
-  @Test
-  void allowedChoiceIdsIsDefensivelyCopied() {
-    List<String> mutableList = new ArrayList<>(List.of("choice_a", "choice_b"));
-    DialogSessionData sessionData =
-        new DialogSessionData(
-            SESSION_ID, DIALOG_ID, "start", "npc.name", "dialog.text", mutableList, Map.of(), 1);
+  private static DialogChoiceDisplayEntry choice(String choiceId) {
+    return DialogChoiceDisplayEntry.available(choiceId, "label." + choiceId);
+  }
 
-    mutableList.add("choice_c");
-
-    assertEquals(2, sessionData.allowedChoiceIds().size());
+  private static DialogSessionData sessionData(
+      List<DialogChoiceDisplayEntry> choices, int revision) {
+    return new DialogSessionData(
+        SESSION_ID,
+        DIALOG_ID,
+        "npc.name",
+        "dialog.text",
+        DialogPresentation.EMPTY,
+        choices,
+        revision);
   }
 
   @Test
-  void allowedChoiceIdsIsUnmodifiable() {
-    DialogSessionData sessionData =
-        new DialogSessionData(
-            SESSION_ID,
-            DIALOG_ID,
-            "start",
-            "npc.name",
-            "dialog.text",
-            List.of("choice_a"),
-            Map.of(),
-            1);
+  void choicesAreDefensivelyCopied() {
+    List<DialogChoiceDisplayEntry> mutableList = new ArrayList<>(List.of(choice("choice_a")));
+    DialogSessionData sessionData = sessionData(mutableList, 1);
+
+    mutableList.add(choice("choice_b"));
+
+    assertEquals(1, sessionData.choices().size());
+  }
+
+  @Test
+  void choicesAreUnmodifiable() {
+    DialogSessionData sessionData = sessionData(List.of(choice("choice_a")), 1);
 
     assertThrows(
-        UnsupportedOperationException.class, () -> sessionData.allowedChoiceIds().add("choice_b"));
+        UnsupportedOperationException.class, () -> sessionData.choices().add(choice("choice_b")));
   }
 
   @Test
-  void revisionIsPreserved() {
-    DialogSessionData sessionData =
-        new DialogSessionData(
-            SESSION_ID, DIALOG_ID, "start", "npc.name", "dialog.text", List.of(), Map.of(), 42);
+  void onlyDialogsWithoutAnOpenChoiceAreLocked() {
+    DialogChoiceDisplayEntry lockedChoice =
+        DialogChoiceDisplayEntry.locked("choice_b", "label.choice_b", Optional.empty());
 
-    assertEquals(42, sessionData.revision());
-  }
-
-  @Test
-  void sessionIdAndDialogIdAreAccessible() {
-    DialogSessionData sessionData =
-        new DialogSessionData(
-            SESSION_ID, DIALOG_ID, "start", "npc.name", "dialog.text", List.of(), Map.of(), 0);
-
-    assertEquals(SESSION_ID, sessionData.sessionId());
-    assertEquals(DIALOG_ID, sessionData.dialogId());
+    assertTrue(sessionData(List.of(lockedChoice), 1).hasOnlyLockedChoices());
+    assertFalse(
+        sessionData(List.of(choice("choice_a"), lockedChoice), 1).hasOnlyLockedChoices());
+    assertFalse(sessionData(List.of(), 1).hasOnlyLockedChoices());
   }
 }

@@ -50,7 +50,7 @@ public final class ActionEditorSpecs {
     SPECS.put(
         ActionType.OPEN_INTERACTIVE_STORY,
         single(
-            EditorField.reference("field.story_id", ReferenceSource.STORY),
+            EditorField.reference("field.story_id", ReferenceSource.INTERACTIVE_STORY),
             ActionDataEntry::openInteractiveStory,
             ActionDataEntry::storyId));
 
@@ -116,22 +116,23 @@ public final class ActionEditorSpecs {
         new Spec(
             EditorField.id("field.fact_id", "dqse:my_fact"),
             EditorField.text("field.fact_value", "true", 128),
-            (value1, value2) -> {
-              ResourceLocation factId = EditorInput.parseId(value1);
-              return factId == null || value2.isBlank()
-                  ? null
-                  : ActionDataEntry.setFact(factId, value2.trim());
-            },
-            action -> asString(action.factId()),
+            (value1, value2) ->
+                value1.isBlank() || value2.isBlank()
+                    ? null
+                    : ActionDataEntry.setFact(value1.trim(), value2.trim()),
+            ActionDataEntry::factKey,
             ActionDataEntry::factValue,
-            action -> asString(action.factId()) + " = " + action.factValue()));
+            action -> action.factKey() + " = " + action.factValue()));
 
     SPECS.put(
         ActionType.REMOVE_FACT,
-        single(
+        new Spec(
             EditorField.id("field.fact_id", "dqse:my_fact"),
-            ActionDataEntry::removeFact,
-            ActionDataEntry::factId));
+            null,
+            (value1, value2) -> value1.isBlank() ? null : ActionDataEntry.removeFact(value1.trim()),
+            ActionDataEntry::factKey,
+            action -> "",
+            ActionDataEntry::factKey));
 
     SPECS.put(
         ActionType.GIVE_ITEM,

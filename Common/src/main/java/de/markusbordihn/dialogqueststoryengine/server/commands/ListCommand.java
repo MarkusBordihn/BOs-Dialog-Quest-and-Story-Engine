@@ -21,7 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
-import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
+import de.markusbordihn.dialogqueststoryengine.interaction.InteractionManager;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -37,8 +37,7 @@ public class ListCommand extends Command {
   }
 
   private static int executeList(CommandSourceStack source) {
-    InteractionSavedData data = InteractionSavedData.get(source.getServer());
-    List<InteractionEntry> entries = data.getAllEntries();
+    List<InteractionEntry> entries = InteractionManager.allEntries(source.getServer());
     if (entries.isEmpty()) {
       sendInfoMessage(source, "No interaction mappings registered.");
       return 1;

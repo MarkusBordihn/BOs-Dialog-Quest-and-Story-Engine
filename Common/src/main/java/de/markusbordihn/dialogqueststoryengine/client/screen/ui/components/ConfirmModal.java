@@ -20,10 +20,14 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Panel;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -32,6 +36,10 @@ public class ConfirmModal extends Panel {
   private static final int WIDTH = 300;
   private static final int HEIGHT = 116;
   private static final int TITLE_HEIGHT = 16;
+  private static final int TITLE_OFFSET_X = 6;
+  private static final int TITLE_OFFSET_Y = 4;
+  private static final int MESSAGE_OFFSET_Y = TITLE_HEIGHT + 12;
+  private static final int DETAIL_OFFSET_Y = TITLE_HEIGHT + 28;
   private static final int BUTTON_WIDTH = 92;
   private static final int BUTTON_HEIGHT = 20;
 
@@ -88,6 +96,32 @@ public class ConfirmModal extends Panel {
   }
 
   @Override
+  public List<AbstractWidget> vanillaViews() {
+    int centerX = this.posX + WIDTH / 2;
+    List<AbstractWidget> views = new ArrayList<>();
+    views.add(
+        VanillaWidgetView.text(
+            this.title,
+            this.posX + TITLE_OFFSET_X,
+            this.posY + TITLE_OFFSET_Y,
+            ScaledText.SCALE_BODY));
+    views.add(
+        VanillaWidgetView.centeredText(
+            this.message, centerX, this.posY + MESSAGE_OFFSET_Y, ScaledText.SCALE_BODY));
+    if (!this.detail.isEmpty()) {
+      views.add(
+          VanillaWidgetView.centeredText(
+              Component.literal(this.detail),
+              centerX,
+              this.posY + DETAIL_OFFSET_Y,
+              ScaledText.SCALE_SMALL));
+    }
+    views.addAll(this.confirmButton.vanillaViews());
+    views.addAll(this.cancelButton.vanillaViews());
+    return views;
+  }
+
+  @Override
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     if (!this.visible) {
       return;
@@ -104,13 +138,19 @@ public class ConfirmModal extends Panel {
     drawBorderBevel(graphics, x, y, WIDTH, HEIGHT, palette.outline());
 
     ScaledText.draw(
-        graphics, font, this.title, x + 6, y + 4, palette.onSurface(), ScaledText.SCALE_BODY);
+        graphics,
+        font,
+        this.title,
+        x + TITLE_OFFSET_X,
+        y + TITLE_OFFSET_Y,
+        palette.onSurface(),
+        ScaledText.SCALE_BODY);
     ScaledText.drawCentered(
         graphics,
         font,
         this.message,
         x + WIDTH / 2,
-        y + TITLE_HEIGHT + 12,
+        y + MESSAGE_OFFSET_Y,
         palette.onSurface(),
         ScaledText.SCALE_BODY);
     if (!this.detail.isEmpty()) {
@@ -119,7 +159,7 @@ public class ConfirmModal extends Panel {
           font,
           this.detail,
           x + WIDTH / 2,
-          y + TITLE_HEIGHT + 28,
+          y + DETAIL_OFFSET_Y,
           palette.onSurfaceLow(),
           ScaledText.SCALE_SMALL);
     }

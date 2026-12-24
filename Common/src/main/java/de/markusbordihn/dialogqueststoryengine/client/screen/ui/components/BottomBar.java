@@ -21,7 +21,9 @@ package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.resources.language.I18n;
 
 public class BottomBar extends Widget {
@@ -40,6 +42,11 @@ public class BottomBar extends Widget {
   }
 
   @Override
+  public List<AbstractWidget> vanillaViews() {
+    return this.themeSwitch.vanillaViews();
+  }
+
+  @Override
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     if (!this.visible) {
       return;
@@ -48,8 +55,7 @@ public class BottomBar extends Widget {
     int x = this.getX();
     int y = this.getY();
 
-    graphics.fill(
-        x, y, x + this.width, y + this.height, (palette.outline() & 0x00FFFFFF) | 0x30000000);
+    graphics.fill(x, y, x + this.width, y + this.height, palette.screenBar());
     graphics.fill(x, y, x + this.width, y + 1, palette.outline());
 
     boolean dark = ColorPalette.isDark();

@@ -19,11 +19,14 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
 public class Label extends Widget {
@@ -85,6 +88,18 @@ public class Label extends Widget {
     Font font = Minecraft.getInstance().font;
     this.width = ScaledText.getScaledWidth(font, this.text, this.scale);
     this.height = ScaledText.getScaledHeight(font, this.scale);
+  }
+
+  @Override
+  public int getX() {
+    return this.alignment == Alignment.CENTER ? super.getX() - this.width / 2 : super.getX();
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    return this.text == null || this.text.getString().isEmpty()
+        ? List.of()
+        : List.of(VanillaWidgetView.text(this, this.text));
   }
 
   @Override

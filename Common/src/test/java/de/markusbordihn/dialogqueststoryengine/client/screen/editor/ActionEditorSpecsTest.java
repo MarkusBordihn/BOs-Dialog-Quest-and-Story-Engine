@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ActionEditorSpecsTest {
@@ -62,6 +63,16 @@ class ActionEditorSpecsTest {
     assertEquals(4, action.count());
     assertEquals("minecraft:emerald", spec.read1().apply(action));
     assertEquals("4", spec.read2().apply(action));
+  }
+
+  @Test
+  void factKeyWithoutNamespaceIsKeptAsEntered() {
+    for (ActionType type : List.of(ActionType.SET_FACT, ActionType.REMOVE_FACT)) {
+      ActionEditorSpecs.Spec spec = ActionEditorSpecs.get(type);
+      ActionDataEntry action = spec.build().apply(" dqse_test.enabled ", "true");
+
+      assertEquals("dqse_test.enabled", spec.read1().apply(action), type.name());
+    }
   }
 
   @Test

@@ -19,10 +19,14 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class HomeButton extends AbstractButton {
 
@@ -33,6 +37,11 @@ public class HomeButton extends AbstractButton {
   public HomeButton(int posX, int posY, Runnable onHomeAction) {
     super(posX, posY, 14, 12);
     this.onHomeAction = onHomeAction;
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    return List.of(VanillaWidgetView.button(this, Component.literal(HOME_ICON)));
   }
 
   @Override

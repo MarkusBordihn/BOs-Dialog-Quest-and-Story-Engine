@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
+import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
@@ -31,6 +32,10 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.content.Interact
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerAppearance;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerSource;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.DisplaySection;
@@ -40,6 +45,8 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinitio
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestPrerequisites;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
+import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryChoice;
+import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.AdvanceQuestStepAction;
@@ -63,6 +70,8 @@ class QuestReferenceValidatorTest {
   private static final ResourceLocation DIALOG_ID = new ResourceLocation("test", "dialog");
   private static final ResourceLocation INTERACTION_ID =
       new ResourceLocation("test", "interaction");
+  private static final ResourceLocation MARKER_ID = new ResourceLocation("test", "marker");
+  private static final ResourceLocation STORY_ID = new ResourceLocation("test", "story");
 
   private static QuestDefinition knownQuest() {
     Map<String, RawQuestStep> steps = new LinkedHashMap<>();
@@ -114,6 +123,18 @@ class QuestReferenceValidatorTest {
         false);
   }
 
+  private static MarkerDefinition markerWithCondition(Condition condition) {
+    return new MarkerDefinition(
+        MARKER_ID,
+        1,
+        new ResourceLocation("test", "item"),
+        new MarkerTarget.EntityTypeTarget(new ResourceLocation("minecraft", "villager")),
+        MarkerAppearance.DEFAULT,
+        Optional.empty(),
+        new ConditionGroup(GroupOperator.ALL, List.of(condition)),
+        MarkerSource.DATAPACK);
+  }
+
   @Test
   void validReferencesProduceNoIssues() {
     List<ContentIssue> issues =
@@ -124,7 +145,9 @@ class QuestReferenceValidatorTest {
                     new QuestStateCondition(KNOWN_QUEST, QuestState.NOT_STARTED),
                     new StartQuestAction(KNOWN_QUEST),
                     new AdvanceQuestStepAction(KNOWN_QUEST, "turn_in", 1))),
-            List.of(interactionWithActions(new StartQuestAction(KNOWN_QUEST))));
+            List.of(interactionWithActions(new StartQuestAction(KNOWN_QUEST))),
+            List.of(markerWithCondition(new QuestStateCondition(KNOWN_QUEST, QuestState.ACTIVE))),
+            List.of());
 
     assertTrue(issues.isEmpty(), () -> "Unexpected issues: " + issues);
   }
@@ -135,7 +158,9 @@ class QuestReferenceValidatorTest {
         QuestReferenceValidator.validateContent(
             List.of(knownQuest()),
             List.of(),
-            List.of(interactionWithActions(new StartQuestAction(UNKNOWN_QUEST))));
+            List.of(interactionWithActions(new StartQuestAction(UNKNOWN_QUEST))),
+            List.of(),
+            List.of());
 
     assertEquals(1, issues.size());
     assertEquals(IssueCode.UNKNOWN_QUEST_REFERENCE, issues.get(0).code());
@@ -148,6 +173,8 @@ class QuestReferenceValidatorTest {
             List.of(knownQuest()),
             List.of(
                 dialogWithChoice(null, new AdvanceQuestStepAction(KNOWN_QUEST, "wrong_step", 1))),
+            List.of(),
+            List.of(),
             List.of());
 
     assertEquals(1, issues.size());
@@ -163,9 +190,46 @@ class QuestReferenceValidatorTest {
                 dialogWithChoice(
                     new QuestStateCondition(UNKNOWN_QUEST, QuestState.COMPLETED),
                     new StartQuestAction(KNOWN_QUEST))),
+            List.of(),
+            List.of(),
             List.of());
 
     assertEquals(1, issues.size());
     assertEquals(IssueCode.UNKNOWN_QUEST_REFERENCE, issues.get(0).code());
+  }
+
+  @Test
+  void unknownQuestInMarkersAndInteractiveStoriesIsReported() {
+    Condition unknownQuestCondition = new QuestStateCondition(UNKNOWN_QUEST, QuestState.ACTIVE);
+    ActionList unknownQuestActions =
+        new ActionList(List.of(new StartQuestAction(UNKNOWN_QUEST)));
+    InteractiveStoryDefinition story =
+        new InteractiveStoryDefinition(
+            STORY_ID,
+            1,
+            STORY_ID,
+            unknownQuestActions,
+            List.of(
+                new InteractiveStoryChoice(
+                    "choice",
+                    "label",
+                    new ConditionGroup(GroupOperator.ALL, List.of(unknownQuestCondition)),
+                    unknownQuestActions)));
+
+    List<ContentIssue> issues =
+        QuestReferenceValidator.validateContent(
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(markerWithCondition(unknownQuestCondition)),
+            List.of(story));
+
+    assertEquals(
+        List.of(
+            ContentType.INTERACTIVE_STORY,
+            ContentType.INTERACTIVE_STORY,
+            ContentType.MARKER,
+            ContentType.INTERACTIVE_STORY),
+        issues.stream().map(ContentIssue::contentType).toList());
   }
 }

@@ -20,10 +20,14 @@
 package de.markusbordihn.dialogqueststoryengine.validation;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
-import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.registry.ContentValidator;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import net.minecraft.server.MinecraftServer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -31,14 +35,16 @@ public final class ValidationService {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
+  private static List<ContentIssue> recordedIssues = List.of();
+
   private ValidationService() {}
 
   public static int validate() {
-    clearPreviousValidationIssues();
-    int issuesBefore = ContentIssueTracker.issues().size();
+    ContentIssueTracker.removeAll(recordedIssues);
+    List<ContentIssue> foundIssues = new ArrayList<>();
     for (ContentValidator validator : Registries.VALIDATORS.values()) {
       try {
-        validator.validate().forEach(ContentIssueTracker::record);
+        foundIssues.addAll(validator.validate());
       } catch (RuntimeException exception) {
         log.error(
             "{} Validator '{}' threw an exception: {}",
@@ -48,12 +54,19 @@ public final class ValidationService {
             exception);
       }
     }
-    return ContentIssueTracker.issues().size() - issuesBefore;
+
+    foundIssues.forEach(ContentIssueTracker::record);
+    recordedIssues = List.copyOf(foundIssues);
+    return foundIssues.size();
   }
 
-  private static void clearPreviousValidationIssues() {
-    ContentIssueTracker.clearByCode(IssueCode.MISSING_DIALOG_NODE);
-    ContentIssueTracker.clearByCode(IssueCode.UNREACHABLE_DIALOG_NODE);
-    ContentIssueTracker.clearByCode(IssueCode.CIRCULAR_DIALOG_FLOW);
+  // MinecraftServer.getAdvancements still holds the old advancements while a reload is running.
+  public static int validateWithAdvancements(MinecraftServer server) {
+    validate();
+    List<ContentIssue> advancementIssues =
+        AdvancementReferenceValidator.validate(server.getAdvancements());
+    advancementIssues.forEach(ContentIssueTracker::record);
+    recordedIssues = Stream.concat(recordedIssues.stream(), advancementIssues.stream()).toList();
+    return recordedIssues.size();
   }
 }

@@ -21,8 +21,9 @@ package de.markusbordihn.dialogqueststoryengine.network.message.session;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.client.dialog.ClientDialogOpener;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDisplayEntry;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +38,8 @@ public record DialogSessionPacket(
     String nodeId,
     String speakerKey,
     String textKey,
-    List<String> allowedChoiceIds,
-    Map<String, String> choiceLabels,
+    DialogPresentation presentation,
+    List<DialogChoiceDisplayEntry> choices,
     Map<String, String> context,
     int revision)
     implements NetworkMessageRecord {
@@ -58,18 +59,9 @@ public record DialogSessionPacket(
     String nodeId = buffer.readUtf();
     String speakerKey = buffer.readUtf();
     String textKey = buffer.readUtf();
+    DialogPresentation presentation = DialogPresentation.read(buffer);
 
-    int choiceCount = buffer.readInt();
-    List<String> allowedChoiceIds = new ArrayList<>(choiceCount);
-    for (int i = 0; i < choiceCount; i++) {
-      allowedChoiceIds.add(buffer.readUtf());
-    }
-
-    int labelCount = buffer.readInt();
-    Map<String, String> choiceLabels = new HashMap<>(labelCount);
-    for (int i = 0; i < labelCount; i++) {
-      choiceLabels.put(buffer.readUtf(), buffer.readUtf());
-    }
+    List<DialogChoiceDisplayEntry> choices = buffer.readList(DialogChoiceDisplayEntry::read);
 
     int contextCount = buffer.readInt();
     Map<String, String> context = new HashMap<>(contextCount);
@@ -86,10 +78,17 @@ public record DialogSessionPacket(
         nodeId,
         speakerKey,
         textKey,
-        allowedChoiceIds,
-        choiceLabels,
+        presentation,
+        choices,
         context,
         revision);
+  }
+
+  public List<String> availableChoiceIds() {
+    return this.choices.stream()
+        .filter(choice -> !choice.locked())
+        .map(DialogChoiceDisplayEntry::choiceId)
+        .toList();
   }
 
   @Override
@@ -104,14 +103,9 @@ public record DialogSessionPacket(
     buffer.writeUtf(this.nodeId);
     buffer.writeUtf(this.speakerKey);
     buffer.writeUtf(this.textKey);
-    buffer.writeInt(this.allowedChoiceIds.size());
-    this.allowedChoiceIds.forEach(buffer::writeUtf);
-    buffer.writeInt(this.choiceLabels.size());
-    this.choiceLabels.forEach(
-        (key, value) -> {
-          buffer.writeUtf(key);
-          buffer.writeUtf(value);
-        });
+    this.presentation.write(buffer);
+    buffer.writeCollection(
+        this.choices, (choiceBuffer, choice) -> choice.write(choiceBuffer));
     buffer.writeInt(this.context.size());
     this.context.forEach(
         (key, value) -> {

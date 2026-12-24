@@ -1,0 +1,367 @@
+{
+  "schema": 1,
+  "start_node": "menu",
+  "presentation": {
+    "theme": "plain"
+  },
+  "nodes": {
+    "menu": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.menu.text",
+      "presentation": {"size": "fixed"},
+      "choices": [
+        {
+          "id": "standard",
+          "label_key": "test.dialog.styles.menu.choice.standard",
+          "next": "standard"
+        },
+        {
+          "id": "standard_right",
+          "label_key": "test.dialog.styles.menu.choice.standard_right",
+          "next": "standard_right"
+        },
+        {
+          "id": "plain",
+          "label_key": "test.dialog.styles.menu.choice.plain",
+          "next": "plain"
+        },
+        {
+          "id": "letterbox",
+          "label_key": "test.dialog.styles.menu.choice.letterbox",
+          "next": "letterbox"
+        },
+        {
+          "id": "novel",
+          "label_key": "test.dialog.styles.menu.choice.novel",
+          "next": "novel"
+        },
+        {
+          "id": "tavern",
+          "label_key": "test.dialog.styles.menu.choice.tavern",
+          "next": "tavern"
+        },
+        {
+          "id": "parchment",
+          "label_key": "test.dialog.styles.menu.choice.parchment",
+          "next": "parchment"
+        },
+        {
+          "id": "dungeon",
+          "label_key": "test.dialog.styles.menu.choice.dungeon",
+          "next": "dungeon"
+        },
+        {
+          "id": "ornate",
+          "label_key": "test.dialog.styles.menu.choice.ornate",
+          "next": "ornate"
+        },
+        {
+          "id": "custom_theme",
+          "label_key": "test.dialog.styles.menu.choice.custom_theme",
+          "next": "custom_theme"
+        },
+        {
+          "id": "custom_background",
+          "label_key": "test.dialog.styles.menu.choice.custom_background",
+          "next": "custom_background"
+        },
+        {
+          "id": "missing_theme",
+          "label_key": "test.dialog.styles.menu.choice.missing_theme",
+          "next": "missing_theme"
+        },
+        {
+          "id": "long_text",
+          "label_key": "test.dialog.styles.menu.choice.long_text",
+          "next": "long_text"
+        },
+        {
+          "id": "growing_text",
+          "label_key": "test.dialog.styles.menu.choice.growing_text",
+          "next": "growing_text"
+        },
+        {
+          "id": "text_only",
+          "label_key": "test.dialog.styles.menu.choice.text_only",
+          "next": "text_only"
+        },
+        {
+          "id": "goodbye",
+          "label_key": "test.dialog.styles.menu.choice.goodbye",
+          "close": true
+        }
+      ]
+    },
+    "standard": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "standard",
+        "portrait": "dqse_example:textures/gui/portrait/innkeeper.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "standard_right"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "standard_right": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "standard_right",
+        "portrait": "dqse_example:textures/gui/portrait/guard.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "plain"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "plain": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {"theme": "plain"},
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "letterbox"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "letterbox": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {"theme": "letterbox"},
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "novel"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "novel": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "novel",
+        "portrait": "dqse_example:textures/gui/portrait/innkeeper.png",
+        "scene": "dqse_example:textures/gui/scene/tavern.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "tavern"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "tavern": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "tavern",
+        "portrait": "dqse_example:textures/gui/portrait/innkeeper.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "parchment"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "parchment": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "parchment",
+        "portrait": "dqse_example:textures/gui/portrait/guard.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "dungeon"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "dungeon": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "dungeon",
+        "portrait": "dqse_example:textures/gui/portrait/guard.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "ornate"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "ornate": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "ornate",
+        "portrait": "dqse_example:textures/gui/portrait/fairy.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "custom_theme"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "custom_theme": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {
+        "theme": "dqse_example:portrait_duo_dialog",
+        "portrait": "dqse_example:textures/gui/portrait/fairy.png"
+      },
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "custom_background"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "custom_background": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {"background": "dqse_test:textures/gui/dialog/green.png"},
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "missing_theme"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "missing_theme": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.sample.text",
+      "presentation": {"theme": "dqse_test:missing_theme"},
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "long_text"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "long_text": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.long_text.text",
+      "presentation": {"theme": "tavern", "size": "fixed"},
+      "choices": [
+        {
+          "id": "next",
+          "label_key": "test.dialog.styles.choice.next",
+          "next": "standard"
+        },
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "growing_text": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.long_text.text",
+      "presentation": {
+        "theme": "tavern",
+        "portrait": "dqse_example:textures/gui/portrait/innkeeper.png"
+      },
+      "choices": [
+        {
+          "id": "back",
+          "label_key": "test.dialog.styles.choice.back",
+          "next": "menu"
+        }
+      ]
+    },
+    "text_only": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.styles.long_text.text",
+      "presentation": {
+        "theme": "parchment",
+        "portrait": "dqse_example:textures/gui/portrait/guard.png",
+        "close_button": false
+      },
+      "choices": []
+    }
+  }
+}

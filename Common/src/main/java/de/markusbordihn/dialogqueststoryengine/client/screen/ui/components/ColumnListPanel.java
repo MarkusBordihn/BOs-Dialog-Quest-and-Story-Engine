@@ -40,6 +40,7 @@ public class ColumnListPanel<T> extends Panel {
   private int entryHeight = 18;
   private Consumer<T> onSelect;
   private Renderer<T> entryRenderer;
+  private Function<T, String> entryName = String::valueOf;
   private ListPanel<T> listPanel;
   private Function<T, String> searchTextFunction;
   private TextInput searchField;
@@ -65,6 +66,10 @@ public class ColumnListPanel<T> extends Panel {
 
   public void setEntryRenderer(Renderer<T> renderer) {
     this.entryRenderer = renderer;
+  }
+
+  public void setEntryName(Function<T, String> entryName) {
+    this.entryName = entryName;
   }
 
   public void setSearchable(Function<T, String> searchTextFunction) {
@@ -147,6 +152,7 @@ public class ColumnListPanel<T> extends Panel {
     int listTop = top + HEADER_HEIGHT;
     this.listPanel = new ListPanel<>(0, listTop, this.width, this.height - listTop);
     this.listPanel.setEntryHeight(this.entryHeight);
+    this.listPanel.setEntryName(this.entryName);
     if (this.onSelect != null) {
       this.listPanel.setOnSelect(this.onSelect);
     }

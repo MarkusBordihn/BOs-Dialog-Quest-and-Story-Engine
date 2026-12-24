@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Panel;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,8 @@ import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class SelectBox<T> extends AbstractButton {
 
@@ -35,7 +38,6 @@ public class SelectBox<T> extends AbstractButton {
   private static final int MAX_DROPDOWN_ENTRIES = 6;
   private static final int ENTRY_HEIGHT = 16;
   private static final int FILTER_HEIGHT = 16;
-  private static final int SEARCH_THRESHOLD = 8;
 
   private final List<SelectOption<T>> options;
   private final Consumer<T> onChange;
@@ -97,6 +99,17 @@ public class SelectBox<T> extends AbstractButton {
     this.selectedIndex = -1;
   }
 
+  private String displayedLabel() {
+    return (this.selectedIndex >= 0 && this.selectedIndex < this.options.size())
+        ? this.options.get(this.selectedIndex).label()
+        : "—";
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    return List.of(VanillaWidgetView.text(this, Component.literal(this.displayedLabel())));
+  }
+
   @Override
   public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     if (!this.visible) {
@@ -120,10 +133,7 @@ public class SelectBox<T> extends AbstractButton {
     drawBorderRoundedBevel(graphics, x, y, this.width, this.height, palette.outline());
 
     Font font = Minecraft.getInstance().font;
-    String label =
-        (this.selectedIndex >= 0 && this.selectedIndex < this.options.size())
-            ? this.options.get(this.selectedIndex).label()
-            : "—";
+    String label = this.displayedLabel();
     int textColor = this.active ? palette.onSurface() : palette.onSurfaceLow();
     int textY = y + (this.height - ScaledText.getScaledHeight(font, ScaledText.SCALE_BODY)) / 2;
     ScaledText.draw(graphics, font, label, x + 4, textY, textColor, ScaledText.SCALE_BODY);
@@ -146,7 +156,7 @@ public class SelectBox<T> extends AbstractButton {
       return;
     }
 
-    boolean withFilter = this.searchable || this.options.size() > SEARCH_THRESHOLD;
+    boolean withFilter = this.searchable || this.options.size() > MAX_DROPDOWN_ENTRIES;
     int listHeight = Math.min(this.options.size(), MAX_DROPDOWN_ENTRIES) * ENTRY_HEIGHT + 2;
     int dropdownHeight =
         withFilter ? FILTER_HEIGHT + MAX_DROPDOWN_ENTRIES * ENTRY_HEIGHT + 2 : listHeight;
@@ -228,6 +238,29 @@ public class SelectBox<T> extends AbstractButton {
           : Math.min(this.items.size(), MAX_DROPDOWN_ENTRIES);
     }
 
+    private int shownRows() {
+      return Math.min(this.maxVisible(), this.filtered.size() - this.scrollOffset);
+    }
+
+    @Override
+    public List<AbstractWidget> vanillaViews() {
+      List<AbstractWidget> views = new ArrayList<>();
+      if (this.withFilter) {
+        views.addAll(this.filterInput.vanillaViews());
+      }
+      for (int row = 0; row < this.shownRows(); row++) {
+        SelectOption<T> option = this.items.get(this.filtered.get(this.scrollOffset + row));
+        views.add(
+            VanillaWidgetView.text(
+                Component.literal(option.label()),
+                this.posX,
+                this.listTop() + row * ENTRY_HEIGHT,
+                this.width,
+                ENTRY_HEIGHT));
+      }
+      return views;
+    }
+
     @Override
     public int getX() {
       return this.posX;
@@ -259,8 +292,7 @@ public class SelectBox<T> extends AbstractButton {
 
       int listTop = this.listTop();
       this.enableScissor(graphics);
-      int visibleRows = Math.min(this.maxVisible(), this.filtered.size() - this.scrollOffset);
-      for (int row = 0; row < visibleRows; row++) {
+      for (int row = 0; row < this.shownRows(); row++) {
         int optionIndex = this.filtered.get(this.scrollOffset + row);
         int entryY = listTop + row * ENTRY_HEIGHT;
         boolean itemHovered =

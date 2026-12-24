@@ -25,6 +25,7 @@ public final class ThemeSlots {
   public static final String CHOICES = "choices";
   public static final String SPEAKER = "speaker";
   public static final String PORTRAIT = "portrait";
+  public static final String PORTRAIT_FRAME = "portrait_frame";
   public static final String SCENE = "scene";
   public static final String HISTORY = "history";
   public static final String TITLE = "title";
@@ -45,6 +46,8 @@ public final class ThemeSlots {
   public static final String BACK = "back";
   public static final String STATUS = "status";
   public static final String BACKGROUND = "background";
+  public static final String TEXT_PANEL = "text_panel";
+  public static final String CHOICES_PANEL = "choices_panel";
   public static final String FRAME = "frame";
   public static final String CHOICE_BUTTON = "choice_button";
   public static final String LETTERBOX_BAR = "letterbox_bar";

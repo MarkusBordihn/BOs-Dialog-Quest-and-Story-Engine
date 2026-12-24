@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.client;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.theme.BuiltinLayoutScreens;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 
 public final class ResourceClientEventsFabric {
@@ -26,7 +27,8 @@ public final class ResourceClientEventsFabric {
   private ResourceClientEventsFabric() {}
 
   public static void registerReloadListeners(ResourceManagerHelper helper) {
-    helper.registerReloadListener(new StoryEntryLoaderFabric());
+    BuiltinLayoutScreens.register();
     helper.registerReloadListener(new ThemeLoaderFabric());
+    helper.registerReloadListener(new StoryEntryLoaderFabric());
   }
 }

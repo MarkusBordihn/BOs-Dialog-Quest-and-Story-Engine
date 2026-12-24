@@ -19,7 +19,9 @@
 
 package de.markusbordihn.dialogqueststoryengine.data.theme;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 
@@ -35,12 +37,66 @@ public record Theme(
     Map<String, ThemeArea> areas,
     Map<String, ThemeSprite> sprites,
     Map<String, Integer> colors,
-    Map<String, Object> options) {
+    Map<String, Object> options,
+    ThemeGrowth growth,
+    Optional<Integer> maximumHeight) {
 
   public Theme {
     areas = Map.copyOf(areas);
     sprites = Map.copyOf(sprites);
     colors = Map.copyOf(colors);
     options = Map.copyOf(options);
+  }
+
+  public Theme(
+      UUID uuid,
+      ResourceLocation id,
+      int schema,
+      ResourceLocation layoutId,
+      int logicalWidth,
+      int logicalHeight,
+      ThemeScaleLimits scaleLimits,
+      ThemeAnchor anchor,
+      Map<String, ThemeArea> areas) {
+    this(
+        uuid,
+        id,
+        schema,
+        layoutId,
+        logicalWidth,
+        logicalHeight,
+        scaleLimits,
+        anchor,
+        areas,
+        Map.of(),
+        Map.of(),
+        Map.of(),
+        ThemeGrowth.NONE,
+        Optional.empty());
+  }
+
+  public Theme withBackgroundTexture(ResourceLocation texture) {
+    Map<String, ThemeSprite> changedSprites = new HashMap<>(this.sprites);
+    ThemeSprite background = this.sprites.get(ThemeSlots.BACKGROUND);
+    changedSprites.put(
+        ThemeSlots.BACKGROUND,
+        background != null
+            ? background.withTexture(texture)
+            : ThemeSprite.wholeTexture(texture, this.logicalWidth, this.logicalHeight));
+    return new Theme(
+        this.uuid,
+        this.id,
+        this.schema,
+        this.layoutId,
+        this.logicalWidth,
+        this.logicalHeight,
+        this.scaleLimits,
+        this.anchor,
+        this.areas,
+        changedSprites,
+        this.colors,
+        this.options,
+        this.growth,
+        this.maximumHeight);
   }
 }

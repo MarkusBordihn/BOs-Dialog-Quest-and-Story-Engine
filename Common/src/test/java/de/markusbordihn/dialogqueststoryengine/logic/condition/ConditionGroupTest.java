@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.logic.condition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +32,16 @@ class ConditionGroupTest {
 
   private static ConditionContext emptyContext() {
     return ConditionContext.ofTest(new PlayerState(UUID.randomUUID()));
+  }
+
+  @Test
+  void leafConditions_includeNestedGroups() {
+    Condition outer = context -> true;
+    Condition inner = context -> false;
+    ConditionGroup nestedGroup = new ConditionGroup(GroupOperator.ANY, List.of(inner));
+    ConditionGroup group = new ConditionGroup(GroupOperator.ALL, List.of(outer, nestedGroup));
+
+    assertEquals(List.of(outer, inner), group.leafConditions().toList());
   }
 
   @Test

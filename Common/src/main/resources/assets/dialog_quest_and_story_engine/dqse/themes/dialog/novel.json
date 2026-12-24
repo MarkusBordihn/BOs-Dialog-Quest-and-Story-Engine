@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "layout": "dqse:dialog",
+  "logical_width": 427,
+  "logical_height": 240,
+  "max_scale": 1,
+  "anchor": "center",
+  "growth": "up",
+  "max_height": 123,
+  "areas": {
+    "background": {"x": 0, "y": 141, "width": 427, "height": 91},
+    "scene": {"x": 0, "y": 0, "width": 427, "height": 240},
+    "portrait": {"x": 20, "y": 38, "width": 96, "height": 96},
+    "portrait_frame": {"x": 16, "y": 34, "width": 104, "height": 104},
+    "speaker": {"x": 40, "y": 146, "width": 120, "height": 12},
+    "text": {"x": 42, "y": 166, "width": 343, "height": 22},
+    "choices": {"x": 40, "y": 190, "width": 347, "height": 36}
+  },
+  "sprites": {
+    "background": {
+      "texture": "dialog_quest_and_story_engine:textures/gui/dialog/novel.png",
+      "texture_width": 427,
+      "texture_height": 75,
+      "source_width": 427,
+      "source_height": 75,
+      "scaling": "nine_slice",
+      "border": {"top": 38, "bottom": 5}
+    },
+    "portrait_frame": {
+      "texture": "dialog_quest_and_story_engine:textures/gui/dialog/portrait_frame.png",
+      "texture_width": 64,
+      "texture_height": 64,
+      "u": 0,
+      "v": 0,
+      "source_width": 52,
+      "source_height": 52
+    }
+  },
+  "colors": {
+    "accent": "#FFF3D6",
+    "on_surface": "#F2F4FA",
+    "on_surface_muted": "#9AA6C4"
+  },
+  "options": {
+    "speaker_alignment": "left",
+    "show_close_button": true
+  }
+}

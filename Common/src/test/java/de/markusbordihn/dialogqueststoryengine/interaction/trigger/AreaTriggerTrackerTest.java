@@ -112,6 +112,18 @@ class AreaTriggerTrackerTest {
   }
 
   @Test
+  void startingInsideAreaFiresOnlyAfterLeaving() {
+    AreaTriggerTracker.rememberStartPosition(
+        PLAYER_UUID, OVERWORLD, new BlockPos(110, 70, 110));
+    move(OVERWORLD, 111, 70, 110);
+    assertEquals(0, this.enteredAreas.size());
+
+    move(OVERWORLD, 99, 70, 110);
+    move(OVERWORLD, 100, 70, 110);
+    assertEquals(1, this.enteredAreas.size());
+  }
+
+  @Test
   void forgetResetsPlayerTrackingState() {
     move(OVERWORLD, 110, 70, 110);
     AreaTriggerTracker.forget(PLAYER_UUID);

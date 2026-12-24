@@ -21,8 +21,6 @@ package de.markusbordihn.dialogqueststoryengine.gametest;
 
 import com.google.gson.JsonParser;
 import de.markusbordihn.dialogqueststoryengine.Constants;
-import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
-import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
@@ -54,8 +52,6 @@ import de.markusbordihn.dialogqueststoryengine.session.DialogSession;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
-import java.lang.reflect.Method;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -72,6 +68,7 @@ public class DialogWorkflowGameTestHelper {
   private static final String GATED_FACT = "gate_open";
 
   private static CapturingNetworkTestHandler network;
+  private static Map<ResourceLocation, DialogDefinition> previousDialogs;
   private static Map<ResourceLocation, QuestDefinition> previousQuests;
 
   private DialogWorkflowGameTestHelper() {}
@@ -117,7 +114,7 @@ public class DialogWorkflowGameTestHelper {
       PlayerStateService.onPlayerDataLoaded(playerUuid, new CompoundTag());
 
       DialogSession session = SessionManager.openDialogSession(player, DIALOG_ID, Optional.empty());
-      List<String> beforeUnlock = lastDialogPacket().allowedChoiceIds();
+      List<String> beforeUnlock = lastDialogPacket().availableChoiceIds();
       GameTestHelpers.assertTrue(
           helper, "Open choice should be visible", beforeUnlock.contains("open_choice"));
       GameTestHelpers.assertTrue(
@@ -129,7 +126,7 @@ public class DialogWorkflowGameTestHelper {
       PlayerStateService.setFact(playerUuid, FactScope.PLAYER, GATED_FACT, FactValue.of(true));
 
       SessionManager.openDialogSession(player, DIALOG_ID, Optional.empty());
-      List<String> afterUnlock = lastDialogPacket().allowedChoiceIds();
+      List<String> afterUnlock = lastDialogPacket().availableChoiceIds();
       GameTestHelpers.assertTrue(
           helper,
           "Gated choice should be visible after fact set",
@@ -388,25 +385,7 @@ public class DialogWorkflowGameTestHelper {
                 true),
             ActionList.EMPTY,
             RewardSection.EMPTY);
-    Map<ResourceLocation, QuestDefinition> snapshot = new LinkedHashMap<>();
-    for (QuestDefinition existing : QuestContentRegistry.all()) {
-      snapshot.put(existing.id(), existing);
-    }
-    previousQuests = snapshot;
-
-    Map<ResourceLocation, QuestDefinition> withWorkflow = new LinkedHashMap<>(snapshot);
-    withWorkflow.put(QUEST_ID, quest);
-    replaceQuests(withWorkflow);
-  }
-
-  private static void replaceQuests(Map<ResourceLocation, QuestDefinition> quests) {
-    try {
-      Method replaceAll = QuestContentRegistry.class.getDeclaredMethod("replaceAll", Map.class);
-      replaceAll.setAccessible(true);
-      replaceAll.invoke(null, quests);
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException("Failed to replace quest registry", e);
-    }
+    previousQuests = QuestRegistryTestSupport.install(Map.of(QUEST_ID, quest));
   }
 
   private static DialogChoiceDefinition choice(String id, Optional<String> next, boolean close) {
@@ -432,13 +411,7 @@ public class DialogWorkflowGameTestHelper {
 
   private static void installEnvironment(Map<ResourceLocation, DialogDefinition> dialogs) {
     network = CapturingNetworkTestHandler.install();
-    try {
-      Method replaceAll = DialogContentRegistry.class.getDeclaredMethod("replaceAll", Map.class);
-      replaceAll.setAccessible(true);
-      replaceAll.invoke(null, dialogs);
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException("Failed to install dialog test environment", e);
-    }
+    previousDialogs = DialogRegistryTestSupport.install(dialogs);
   }
 
   private static void teardownEnvironment(UUID playerUuid) {
@@ -446,9 +419,12 @@ public class DialogWorkflowGameTestHelper {
       network.restore();
       network = null;
     }
-    DialogContentRegistry.clear();
+    if (previousDialogs != null) {
+      DialogRegistryTestSupport.restore(previousDialogs);
+      previousDialogs = null;
+    }
     if (previousQuests != null) {
-      replaceQuests(previousQuests);
+      QuestRegistryTestSupport.restore(previousQuests);
       previousQuests = null;
     }
     SessionManager.invalidateAll();

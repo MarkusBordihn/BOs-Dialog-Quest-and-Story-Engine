@@ -26,10 +26,12 @@ import de.markusbordihn.dialogqueststoryengine.data.marker.ClientMarker;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.MarkerSavedData;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestMarkerDeriver;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class MarkerService {
@@ -66,6 +68,13 @@ public final class MarkerService {
     }
 
     return markers;
+  }
+
+  static Set<WorldStateCondition> fulfilledWorldStateConditions(
+      ServerPlayer player, PlayerState playerState) {
+    return indexFor(MarkerSavedData.get(player.server))
+        .fulfilledWorldStateConditions(
+            new ConditionContext(player, playerState, player.server));
   }
 
   public static void clearIndex() {

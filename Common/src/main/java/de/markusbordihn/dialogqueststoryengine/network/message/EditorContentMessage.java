@@ -27,11 +27,15 @@ import de.markusbordihn.dialogqueststoryengine.data.editor.QuestSummary;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 public record EditorContentMessage(
-    boolean reset, List<DialogSummary> dialogs, List<QuestSummary> quests)
+    boolean reset,
+    List<DialogSummary> dialogs,
+    List<QuestSummary> quests,
+    List<ResourceLocation> interactiveStories)
     implements NetworkMessageRecord {
 
   public static final int MAXIMUM_ENTRIES = 256;
@@ -40,20 +44,32 @@ public record EditorContentMessage(
       new ResourceLocation(Constants.MOD_ID, "editor_content");
 
   public static List<EditorContentMessage> paged(
-      List<DialogSummary> dialogs, List<QuestSummary> quests) {
+      List<DialogSummary> dialogs,
+      List<QuestSummary> quests,
+      List<ResourceLocation> interactiveStories) {
     List<List<DialogSummary>> dialogPages = Lists.partition(dialogs, MAXIMUM_ENTRIES);
     List<List<QuestSummary>> questPages = Lists.partition(quests, MAXIMUM_ENTRIES);
-    int pageCount = Math.max(1, Math.max(dialogPages.size(), questPages.size()));
+    List<List<ResourceLocation>> interactiveStoryPages =
+        Lists.partition(interactiveStories, MAXIMUM_ENTRIES);
+    int pageCount =
+        IntStream.of(1, dialogPages.size(), questPages.size(), interactiveStoryPages.size())
+            .max()
+            .getAsInt();
 
     List<EditorContentMessage> messages = new ArrayList<>(pageCount);
     for (int i = 0; i < pageCount; i++) {
       messages.add(
           new EditorContentMessage(
               i == 0,
-              i < dialogPages.size() ? dialogPages.get(i) : List.of(),
-              i < questPages.size() ? questPages.get(i) : List.of()));
+              pageOrEmpty(dialogPages, i),
+              pageOrEmpty(questPages, i),
+              pageOrEmpty(interactiveStoryPages, i)));
     }
     return messages;
+  }
+
+  private static <T> List<T> pageOrEmpty(List<List<T>> pages, int index) {
+    return index < pages.size() ? pages.get(index) : List.of();
   }
 
   public static EditorContentMessage create(FriendlyByteBuf buffer) {
@@ -62,7 +78,10 @@ public record EditorContentMessage(
         buffer.readCollection(
             FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_ENTRIES), DialogSummary::read),
         buffer.readCollection(
-            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_ENTRIES), QuestSummary::read));
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_ENTRIES), QuestSummary::read),
+        buffer.readCollection(
+            FriendlyByteBuf.limitValue(ArrayList::new, MAXIMUM_ENTRIES),
+            FriendlyByteBuf::readResourceLocation));
   }
 
   @Override
@@ -70,6 +89,7 @@ public record EditorContentMessage(
     buffer.writeBoolean(this.reset);
     buffer.writeCollection(this.dialogs, (elementBuffer, dialog) -> dialog.write(elementBuffer));
     buffer.writeCollection(this.quests, (elementBuffer, quest) -> quest.write(elementBuffer));
+    buffer.writeCollection(this.interactiveStories, FriendlyByteBuf::writeResourceLocation);
   }
 
   @Override
@@ -79,6 +99,6 @@ public record EditorContentMessage(
 
   @Override
   public void handleClient() {
-    EditorContentClientData.apply(this.reset, this.dialogs, this.quests);
+    EditorContentClientData.apply(this.reset, this.dialogs, this.quests, this.interactiveStories);
   }
 }

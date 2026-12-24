@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.holopad;
 
-import de.markusbordihn.dialogqueststoryengine.client.screen.theme.ChoiceListLayout;
 import de.markusbordihn.dialogqueststoryengine.client.story.StoryScreen;
 import de.markusbordihn.dialogqueststoryengine.client.story.TypewriterAnimator;
 import de.markusbordihn.dialogqueststoryengine.data.story.StoryEntry;
@@ -29,7 +28,6 @@ import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeArea;
 import de.markusbordihn.dialogqueststoryengine.data.theme.layout.HolopadLayout;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.ClientCloseSessionPacket;
-import de.markusbordihn.dialogqueststoryengine.network.message.session.SubmitChoicePacket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -82,7 +80,7 @@ public class HolopadScreen extends StoryScreen {
               Component.translatable(storyPage.textKey()),
               this.font,
               textArea.width(),
-              textArea.height()));
+              this.visibleLines(textArea)));
     }
     this.pages = List.copyOf(allPages);
 
@@ -118,6 +116,7 @@ public class HolopadScreen extends StoryScreen {
     renderViewportSprite(graphics, this.layout.frame());
     renderTitle(graphics);
     renderRevealedText(graphics, this.layout.text(), this.animator, this.layout.textColor());
+    this.renderScrollbars(graphics, this.layout.accentColor());
 
     if (this.layout.showPageNumbers() && this.animator.isComplete()) {
       renderPageNumber(graphics);
@@ -148,6 +147,14 @@ public class HolopadScreen extends StoryScreen {
 
   @Override
   public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    boolean overScrollableChoices =
+        this.choiceList.scrollbar().isPresent()
+            && this.choiceList.isMouseOver(
+                this.viewport.toLogicalX(mouseX), this.viewport.toLogicalY(mouseY));
+    if (overScrollableChoices) {
+      return super.mouseScrolled(mouseX, mouseY, delta);
+    }
+
     if (delta > 0) {
       navigateTo(this.currentPage - 1);
     } else if (delta < 0) {
@@ -290,29 +297,17 @@ public class HolopadScreen extends StoryScreen {
   }
 
   private void addChoiceButtons() {
-    ThemeArea choices = this.layout.choices();
-    int buttonWidth = choices.width();
-    int buttonHeight = CHOICE_BUTTON_HEIGHT;
-    int choiceCount = this.sessionData.allowedChoiceIds().size();
-
-    int index = 0;
+    List<Button> buttons = new ArrayList<>();
     for (String choiceId : this.sessionData.allowedChoiceIds()) {
       String labelKey = this.sessionData.choiceLabels().getOrDefault(choiceId, choiceId);
-      int buttonX = ChoiceListLayout.buttonX(choices, buttonWidth);
-      int buttonY =
-          ChoiceListLayout.buttonY(
-              choices, index, choiceCount, buttonHeight, CHOICE_BUTTON_SPACING);
-      int revision = this.sessionData.revision();
-      this.addRenderableWidget(
-          Button.builder(
-                  Component.translatable(labelKey),
-                  button ->
-                      NetworkHandlerManager.sendToServer(
-                          new SubmitChoicePacket(this.sessionData.sessionId(), choiceId, revision)))
-              .bounds(buttonX, buttonY, buttonWidth, buttonHeight)
-              .build());
-      index++;
+      buttons.add(
+          createButton(
+              Component.translatable(labelKey),
+              () ->
+                  this.submitChoice(
+                      this.sessionData.sessionId(), choiceId, this.sessionData.revision())));
     }
+    this.showChoices(this.layout.choices(), buttons);
   }
 
   public record SessionData(

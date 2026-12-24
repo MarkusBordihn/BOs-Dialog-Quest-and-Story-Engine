@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.marker;
 import de.markusbordihn.dialogqueststoryengine.config.MarkersConfig;
 import de.markusbordihn.dialogqueststoryengine.data.marker.ClientMarker;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.MarkerSavedData;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.marker.MarkerSyncPacket;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
@@ -82,8 +83,14 @@ public final class MarkerSync {
     allDirty = false;
     for (ServerPlayer player : server.getPlayerList().getPlayers()) {
       boolean dirty = dirtyPlayers.remove(player.getUUID());
-      if (syncAll || dirty || hasChangedViewpoint(player)) {
-        sendChanges(player, false);
+      PlayerState playerState = PlayerStateService.get(player.getUUID()).orElse(null);
+      if (playerState == null) {
+        continue;
+      }
+
+      MarkerViewpoint viewpoint = MarkerViewpoint.of(player, playerState);
+      if (syncAll || dirty || !viewpoint.equals(viewpoints.get(player.getUUID()))) {
+        sendChanges(player, playerState, viewpoint, false);
       }
     }
     dirtyPlayers.clear();
@@ -94,7 +101,10 @@ public final class MarkerSync {
       return;
     }
 
-    sendChanges(player, true);
+    PlayerStateService.get(player.getUUID())
+        .ifPresent(
+            playerState ->
+                sendChanges(player, playerState, MarkerViewpoint.of(player, playerState), true));
   }
 
   public static void forget(UUID playerUuid) {
@@ -112,16 +122,8 @@ public final class MarkerSync {
     lastSavedDataVersion = -1;
   }
 
-  private static boolean hasChangedViewpoint(ServerPlayer player) {
-    return !MarkerViewpoint.of(player).equals(viewpoints.get(player.getUUID()));
-  }
-
-  private static void sendChanges(ServerPlayer player, boolean reset) {
-    PlayerState playerState = PlayerStateService.get(player.getUUID()).orElse(null);
-    if (playerState == null) {
-      return;
-    }
-
+  private static void sendChanges(
+      ServerPlayer player, PlayerState playerState, MarkerViewpoint viewpoint, boolean reset) {
     Map<ResourceLocation, ClientMarker> currentMarkers = new LinkedHashMap<>();
     for (ClientMarker marker : MarkerService.visibleMarkersFor(player, playerState)) {
       currentMarkers.put(marker.id(), marker);
@@ -130,7 +132,7 @@ public final class MarkerSync {
     Map<ResourceLocation, ClientMarker> previousMarkers =
         reset ? Map.of() : sentMarkers.getOrDefault(player.getUUID(), Map.of());
     sentMarkers.put(player.getUUID(), currentMarkers);
-    viewpoints.put(player.getUUID(), MarkerViewpoint.of(player));
+    viewpoints.put(player.getUUID(), viewpoint);
 
     SnapshotDelta<ResourceLocation, ClientMarker> delta =
         SnapshotDelta.between(previousMarkers, currentMarkers);
@@ -140,9 +142,16 @@ public final class MarkerSync {
     }
   }
 
-  private record MarkerViewpoint(ResourceLocation dimension, ChunkPos chunkPos) {
-    private static MarkerViewpoint of(ServerPlayer player) {
-      return new MarkerViewpoint(player.level().dimension().location(), player.chunkPosition());
+  private record MarkerViewpoint(
+      ResourceLocation dimension,
+      ChunkPos chunkPos,
+      Set<WorldStateCondition> fulfilledWorldStateConditions) {
+
+    private static MarkerViewpoint of(ServerPlayer player, PlayerState playerState) {
+      return new MarkerViewpoint(
+          player.level().dimension().location(),
+          player.chunkPosition(),
+          MarkerService.fulfilledWorldStateConditions(player, playerState));
     }
   }
 }

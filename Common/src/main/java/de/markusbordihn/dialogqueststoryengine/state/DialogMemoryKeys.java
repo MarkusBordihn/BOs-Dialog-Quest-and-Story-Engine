@@ -17,66 +17,41 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.dialogqueststoryengine.session;
+package de.markusbordihn.dialogqueststoryengine.state;
 
-import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
-import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
-import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
-import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.List;
+import java.util.function.UnaryOperator;
 import net.minecraft.resources.ResourceLocation;
 
-public final class DialogChoiceMemory {
+public record DialogMemoryKeys(UnaryOperator<String> hash) {
+
+  public static final String INTERNAL_PREFIX = "dqse.internal.";
+  public static final String DIALOG_PREFIX = INTERNAL_PREFIX + "dialog.";
+  public static final DialogMemoryKeys DEFAULT =
+      new DialogMemoryKeys(DialogMemoryKeys::truncatedSha256);
 
   private static final int HASH_BYTES = 8;
 
-  private DialogChoiceMemory() {}
+  public String visitedNode(ResourceLocation dialogId, String nodeId) {
+    return DIALOG_PREFIX
+        + this.hash.apply(dialogId.toString())
+        + ".node."
+        + this.hash.apply(nodeId)
+        + ".visited";
+  }
 
-  public static String selectedFactKey(
-      ResourceLocation dialogId, String nodeId, String choiceId) {
-    return "dqse.internal.dialog."
-        + hash(dialogId.toString())
+  public String selectedChoice(ResourceLocation dialogId, String nodeId, String choiceId) {
+    return DIALOG_PREFIX
+        + this.hash.apply(dialogId.toString())
         + ".choice."
-        + hash(nodeId + "/" + choiceId)
+        + this.hash.apply(nodeId + "/" + choiceId)
         + ".selected";
   }
 
-  public static boolean isUnavailable(
-      PlayerState playerState,
-      ResourceLocation dialogId,
-      String nodeId,
-      DialogChoiceDefinition choice) {
-    return choice.once()
-        && playerState.hasFact(
-            FactScope.PLAYER, selectedFactKey(dialogId, nodeId, choice.id()));
-  }
-
-  public static void recordSelection(
-      PlayerState playerState,
-      ResourceLocation dialogId,
-      String nodeId,
-      DialogChoiceDefinition choice) {
-    if (choice.once()) {
-      playerState.setFact(
-          FactScope.PLAYER, selectedFactKey(dialogId, nodeId, choice.id()), FactValue.of(true));
-    }
-  }
-
-  public static List<DialogChoiceDefinition> available(
-      PlayerState playerState,
-      ResourceLocation dialogId,
-      String nodeId,
-      List<DialogChoiceDefinition> choices) {
-    return choices.stream()
-        .filter(choice -> !isUnavailable(playerState, dialogId, nodeId, choice))
-        .toList();
-  }
-
-  private static String hash(String value) {
+  private static String truncatedSha256(String value) {
     try {
       byte[] digest =
           MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));

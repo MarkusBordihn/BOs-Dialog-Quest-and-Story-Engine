@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.client.screen.ui;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 
 public class Panel extends Widget {
 
@@ -138,6 +139,17 @@ public class Panel extends Widget {
 
   public int getMaxScrollY() {
     return Math.max(0, this.contentHeight - this.getInnerHeight());
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    List<AbstractWidget> views = new ArrayList<>();
+    for (Widget child : this.children) {
+      if (child.isVisible()) {
+        views.addAll(child.vanillaViews());
+      }
+    }
+    return views;
   }
 
   @Override

@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.data.state;
 
 import de.markusbordihn.dialogqueststoryengine.data.json.EnumKeys;
 import java.util.OptionalDouble;
+import java.util.regex.Pattern;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -33,6 +34,7 @@ public sealed interface FactValue
 
   String TAG_TYPE = "type";
   String TAG_VALUE = "value";
+  Pattern DECIMAL_NUMBER = Pattern.compile("[+-]?\\d*\\.?\\d+");
 
   static FactValue of(boolean value) {
     return new BooleanValue(value);
@@ -52,6 +54,28 @@ public sealed interface FactValue
 
   static FactValue of(ResourceLocation value) {
     return new ResourceLocationValue(value);
+  }
+
+  static FactValue parse(String text) {
+    if (text.equalsIgnoreCase("true") || text.equalsIgnoreCase("false")) {
+      return of(Boolean.parseBoolean(text));
+    }
+
+    try {
+      return of(Long.parseLong(text));
+    } catch (NumberFormatException e) {
+      return parseDecimalOrText(text);
+    }
+  }
+
+  private static FactValue parseDecimalOrText(String text) {
+    if (!DECIMAL_NUMBER.matcher(text).matches()) {
+      return of(text);
+    }
+
+    double decimal = Double.parseDouble(text);
+    long whole = (long) decimal;
+    return decimal == whole ? of(whole) : of(decimal);
   }
 
   static CompoundTag toNbt(FactValue factValue) {

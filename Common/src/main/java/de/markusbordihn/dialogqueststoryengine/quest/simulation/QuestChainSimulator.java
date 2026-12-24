@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.quest.simulation;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.content.DialogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
@@ -39,11 +40,12 @@ import de.markusbordihn.dialogqueststoryengine.logic.action.types.StartQuestActi
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.DialogChoiceSelectedCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.DialogNodeVisitedCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactCompareCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactEqualsCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactExistsCondition;
-import de.markusbordihn.dialogqueststoryengine.logic.condition.types.HasItemCondition;
-import de.markusbordihn.dialogqueststoryengine.logic.condition.types.PermissionLevelCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.StoryReadCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.StoryUnlockedCondition;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
@@ -192,6 +194,12 @@ public final class QuestChainSimulator {
       }
       applyActions(definition.actions(), simulationContext, appliedFacts);
       collectOpenedDialogs(definition.actions(), dialogQueue, queuedDialogs);
+      for (DialogEntry entry : definition.dialogs()) {
+        if (optimisticEvaluate(entry.conditions(), playerState, conditionContext)
+            && queuedDialogs.add(entry.dialogId())) {
+          dialogQueue.add(entry.dialogId());
+        }
+      }
     }
 
     while (!dialogQueue.isEmpty()) {
@@ -210,6 +218,11 @@ public final class QuestChainSimulator {
           continue;
         }
 
+        node.fallbackNext().filter(visitedNodes::add).ifPresent(nodeQueue::add);
+        if (!optimisticEvaluate(node.conditions(), playerState, conditionContext)) {
+          continue;
+        }
+
         for (DialogChoiceDefinition choice : node.choices()) {
           if (!optimisticEvaluate(choice.conditions(), playerState, conditionContext)) {
             continue;
@@ -220,6 +233,7 @@ public final class QuestChainSimulator {
               .next()
               .filter(visitedNodes::add)
               .ifPresent(nodeQueue::add);
+          choice.fallbackNext().filter(visitedNodes::add).ifPresent(nodeQueue::add);
         }
       }
     }
@@ -262,8 +276,9 @@ public final class QuestChainSimulator {
       };
     }
 
-    if (condition instanceof HasItemCondition
-        || condition instanceof PermissionLevelCondition
+    if (condition instanceof WorldStateCondition
+        || condition instanceof DialogNodeVisitedCondition
+        || condition instanceof DialogChoiceSelectedCondition
         || condition instanceof StoryReadCondition
         || condition instanceof StoryUnlockedCondition) {
       return true;

@@ -40,8 +40,21 @@ public class DialogLayoutProvider implements ThemeProvider {
       ThemeLayoutContract.builder(BuiltinLayouts.DIALOG)
           .requiredAreas(ThemeSlots.TEXT, ThemeSlots.CHOICES)
           .optionalAreas(
-              ThemeSlots.SPEAKER, ThemeSlots.PORTRAIT, ThemeSlots.SCENE, ThemeSlots.HISTORY)
-          .optionalSprites(ThemeSlots.BACKGROUND, ThemeSlots.FRAME, ThemeSlots.CHOICE_BUTTON)
+              ThemeSlots.SPEAKER,
+              ThemeSlots.PORTRAIT,
+              ThemeSlots.PORTRAIT_FRAME,
+              ThemeSlots.SCENE,
+              ThemeSlots.HISTORY,
+              ThemeSlots.BACKGROUND,
+              ThemeSlots.TEXT_PANEL,
+              ThemeSlots.CHOICES_PANEL)
+          .optionalSprites(
+              ThemeSlots.BACKGROUND,
+              ThemeSlots.TEXT_PANEL,
+              ThemeSlots.CHOICES_PANEL,
+              ThemeSlots.FRAME,
+              ThemeSlots.PORTRAIT_FRAME,
+              ThemeSlots.CHOICE_BUTTON)
           .colors(
               "surface",
               "on_surface",

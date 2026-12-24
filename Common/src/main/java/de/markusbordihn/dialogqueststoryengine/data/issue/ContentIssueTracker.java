@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.data.issue;
 
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -40,6 +41,10 @@ public final class ContentIssueTracker {
 
   public static void clearByCode(IssueCode code) {
     issues.removeIf(issue -> issue.code() == code);
+  }
+
+  public static void removeAll(Collection<ContentIssue> obsoleteIssues) {
+    issues.removeAll(obsoleteIssues);
   }
 
   public static void clearAll() {

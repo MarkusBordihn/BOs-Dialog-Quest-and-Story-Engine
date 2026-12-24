@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine;
 import cpw.mods.modlauncher.Launcher;
 import cpw.mods.modlauncher.api.IEnvironment;
 import de.markusbordihn.dialogqueststoryengine.block.ModBlocks;
+import de.markusbordihn.dialogqueststoryengine.config.DialogConfig;
 import de.markusbordihn.dialogqueststoryengine.config.FeedbackConfig;
 import de.markusbordihn.dialogqueststoryengine.config.MarkersConfig;
 import de.markusbordihn.dialogqueststoryengine.config.PersistenceConfig;
@@ -79,6 +80,7 @@ public class DialogQuestStoryEngine {
     ValidationConfig.load(Constants.CONFIG_DIR);
     FeedbackConfig.load(Constants.CONFIG_DIR);
     PersistenceConfig.load(Constants.CONFIG_DIR);
+    DialogConfig.load(Constants.CONFIG_DIR);
     ModBootstrap.initialize();
 
     log.info("{} Items ...", Constants.LOG_REGISTER_PREFIX);

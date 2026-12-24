@@ -19,15 +19,22 @@
 
 package de.markusbordihn.dialogqueststoryengine.logic.condition;
 
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.AdvancementCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.DialogChoiceSelectedCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.DialogNodeVisitedCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.ExperienceLevelCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactCompareCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactEqualsCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactExistsCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.HasItemCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.ItemInHandCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.PermissionLevelCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.QuestStateCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.QuestStepStateCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.StoryReadCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.StoryUnlockedCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.TimeOfDayCondition;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.types.WeatherCondition;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
 
 public final class BuiltinConditions {
@@ -45,5 +52,15 @@ public final class BuiltinConditions {
     Registries.CONDITIONS.register(HasItemCondition.TYPE_ID, HasItemCondition::parse);
     Registries.CONDITIONS.register(
         PermissionLevelCondition.TYPE_ID, PermissionLevelCondition::parse);
+    Registries.CONDITIONS.register(
+        DialogNodeVisitedCondition.TYPE_ID, DialogNodeVisitedCondition::parse);
+    Registries.CONDITIONS.register(
+        DialogChoiceSelectedCondition.TYPE_ID, DialogChoiceSelectedCondition::parse);
+    Registries.CONDITIONS.register(TimeOfDayCondition.TYPE_ID, TimeOfDayCondition::parse);
+    Registries.CONDITIONS.register(WeatherCondition.TYPE_ID, WeatherCondition::parse);
+    Registries.CONDITIONS.register(AdvancementCondition.TYPE_ID, AdvancementCondition::parse);
+    Registries.CONDITIONS.register(
+        ExperienceLevelCondition.TYPE_ID, ExperienceLevelCondition::parse);
+    Registries.CONDITIONS.register(ItemInHandCondition.TYPE_ID, ItemInHandCondition::parse);
   }
 }

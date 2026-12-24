@@ -26,7 +26,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 
 public class GameTestHelpers {
 
@@ -35,21 +34,12 @@ public class GameTestHelpers {
   // Mirrors GameTestHelper#makeMockServerPlayerInLevel() but backs the connection with a live
   // EmbeddedChannel. The vanilla helper leaves the connection channel-less, which makes the Forge
   // post-login network sync fail with a Connection.channel() NPE.
-  public static ServerPlayer mockConnectedServerPlayer(GameTestHelper helper) {
+  public static RecordingServerPlayer mockConnectedServerPlayer(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
-    ServerPlayer serverPlayer =
-        new ServerPlayer(
-            level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player")) {
-          @Override
-          public boolean isSpectator() {
-            return false;
-          }
-
-          @Override
-          public boolean isCreative() {
-            return true;
-          }
-        };
+    UUID playerUuid = UUID.randomUUID();
+    RecordingServerPlayer serverPlayer =
+        new RecordingServerPlayer(
+            level, new GameProfile(playerUuid, "test-" + playerUuid.toString().substring(0, 8)));
     Connection connection = new Connection(PacketFlow.SERVERBOUND);
     new EmbeddedChannel(connection);
     level.getServer().getPlayerList().placeNewPlayer(connection, serverPlayer);

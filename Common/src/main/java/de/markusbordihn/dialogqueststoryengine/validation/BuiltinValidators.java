@@ -35,6 +35,9 @@ public final class BuiltinValidators {
         new ResourceLocation(Constants.MOD_NAMESPACE, "dialog_reachability"),
         new DialogReachabilityValidator());
     Registries.VALIDATORS.register(
+        new ResourceLocation(Constants.MOD_NAMESPACE, "dialog_references"),
+        new DialogReferenceValidator());
+    Registries.VALIDATORS.register(
         new ResourceLocation(Constants.MOD_NAMESPACE, "quest_step_types"),
         new QuestStepValidator());
     Registries.VALIDATORS.register(

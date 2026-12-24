@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.validation;
 
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
@@ -29,6 +30,7 @@ import de.markusbordihn.dialogqueststoryengine.registry.ContentValidator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public final class DialogNodeReferenceValidator implements ContentValidator {
 
@@ -41,28 +43,36 @@ public final class DialogNodeReferenceValidator implements ContentValidator {
   public List<ContentIssue> validate() {
     List<ContentIssue> issues = new ArrayList<>();
     for (DialogDefinition dialog : DialogContentRegistry.all()) {
-      Map<String, DialogNodeDefinition> nodes = dialog.nodes();
-      for (DialogNodeDefinition node : nodes.values()) {
-        for (var choice : node.choices()) {
-          choice
-              .next()
-              .ifPresent(
-                  nextId -> {
-                    if (!nodes.containsKey(nextId)) {
-                      issues.add(
-                          ContentIssue.of(
-                              IssueCode.MISSING_DIALOG_NODE,
-                              ContentType.DIALOG,
-                              dialog.id(),
-                              "[cross-reference]",
-                              "nodes." + node.id() + ".choices." + choice.id() + ".next",
-                              Map.of("next", nextId)));
-                    }
-                  });
+      for (DialogNodeDefinition node : dialog.nodes().values()) {
+        String nodePath = "nodes." + node.id();
+        this.checkTarget(dialog, node.fallbackNext(), nodePath + ".fallback_next", issues);
+        for (DialogChoiceDefinition choice : node.choices()) {
+          String choicePath = nodePath + ".choices." + choice.id();
+          this.checkTarget(dialog, choice.next(), choicePath + ".next", issues);
+          this.checkTarget(dialog, choice.fallbackNext(), choicePath + ".fallback_next", issues);
         }
       }
     }
 
     return issues;
+  }
+
+  private void checkTarget(
+      DialogDefinition dialog,
+      Optional<String> targetNodeId,
+      String fieldPath,
+      List<ContentIssue> issues) {
+    if (targetNodeId.isEmpty() || dialog.nodes().containsKey(targetNodeId.get())) {
+      return;
+    }
+
+    issues.add(
+        ContentIssue.of(
+            IssueCode.MISSING_DIALOG_NODE,
+            ContentType.DIALOG,
+            dialog.id(),
+            "[cross-reference]",
+            fieldPath,
+            Map.of("next", targetNodeId.get())));
   }
 }

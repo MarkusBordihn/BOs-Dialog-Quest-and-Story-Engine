@@ -36,7 +36,13 @@
       "de.markusbordihn.dialogqueststoryengine.gametest.PlayerSyncGameTest",
       "de.markusbordihn.dialogqueststoryengine.gametest.QuestCatalogGameTest",
       "de.markusbordihn.dialogqueststoryengine.gametest.ServerRegistrationGameTest",
-      "de.markusbordihn.dialogqueststoryengine.gametest.DialogWorkflowGameTest"
+      "de.markusbordihn.dialogqueststoryengine.gametest.DialogMemoryGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.DialogWorkflowGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.InteractiveStoryGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.WandActionGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.CommandGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.InteractionBindingGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.LiveWorldGameTest"
     ]
   },
   "mixins": [

@@ -49,7 +49,7 @@ public class ValidateCommand extends Command {
   }
 
   private static int executeValidate(CommandSourceStack source) {
-    ValidationService.validate();
+    ValidationService.validateWithAdvancements(source.getServer());
 
     sendInfoMessage(
         source,

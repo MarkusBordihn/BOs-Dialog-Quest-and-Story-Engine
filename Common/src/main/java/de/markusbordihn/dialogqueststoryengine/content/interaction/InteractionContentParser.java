@@ -20,8 +20,10 @@
 package de.markusbordihn.dialogqueststoryengine.content.interaction;
 
 import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.content.ConditionalCandidateParser;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.content.DialogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionBinding;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
@@ -45,6 +47,8 @@ public final class InteractionContentParser {
   static final String FIELD_CONDITIONS = "conditions";
   static final String FIELD_ACTIONS = "actions";
   static final String FIELD_ONCE = "once";
+  static final String FIELD_DIALOGS = "dialogs";
+  static final String FIELD_DIALOG = "dialog";
 
   private InteractionContentParser() {}
 
@@ -124,8 +128,43 @@ public final class InteractionContentParser {
                 .orElse(false);
 
     return ParseResult.success(
-        new InteractionDefinition(id, schema.get(), event, binding, conditions, actions, once),
+        new InteractionDefinition(
+            id,
+            schema.get(),
+            event,
+            binding,
+            conditions,
+            actions,
+            once,
+            parseDialogs(jsonObject, id, filePath, issues)),
         issues);
   }
 
+  private static List<DialogEntry> parseDialogs(
+      JsonObject jsonObject, ResourceLocation id, String filePath, List<ContentIssue> issues) {
+    List<DialogEntry> dialogs =
+        ConditionalCandidateParser.parseList(
+            jsonObject,
+            FIELD_DIALOGS,
+            FIELD_DIALOGS,
+            ContentType.INTERACTION,
+            id,
+            filePath,
+            issues,
+            (entryJson, path, conditions, priority) ->
+                JsonFieldReader.readResourceLocation(
+                        entryJson, FIELD_DIALOG, ContentType.INTERACTION, id, filePath, issues)
+                    .map(dialogId -> new DialogEntry(dialogId, conditions, priority)));
+    if (!dialogs.isEmpty()
+        && dialogs.stream().noneMatch(entry -> entry.conditions().isUnconditional())) {
+      issues.add(
+          ContentIssue.of(
+              IssueCode.MISSING_DEFAULT_DIALOG,
+              ContentType.INTERACTION,
+              id,
+              filePath,
+              FIELD_DIALOGS));
+    }
+    return dialogs;
+  }
 }

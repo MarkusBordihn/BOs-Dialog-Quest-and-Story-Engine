@@ -21,18 +21,82 @@ package de.markusbordihn.dialogqueststoryengine.client.screen.theme;
 
 import de.markusbordihn.dialogqueststoryengine.data.theme.ThemeArea;
 
-public final class ChoiceListLayout {
+public record ChoiceListLayout(
+    ThemeArea area, int choiceCount, int columns, int visibleRows, int buttonWidth) {
 
-  private ChoiceListLayout() {}
+  public static final int BUTTON_HEIGHT = 16;
+  public static final int BUTTON_SPACING = 4;
 
-  public static int buttonX(ThemeArea choices, int buttonWidth) {
-    return choices.x() + (choices.width() - buttonWidth) / 2;
+  private static final int ROW_HEIGHT = BUTTON_HEIGHT + BUTTON_SPACING;
+  private static final int MINIMUM_COLUMN_WIDTH = 100;
+  private static final int LABEL_PADDING = 4;
+
+  public static ChoiceListLayout of(ThemeArea area, int choiceCount) {
+    int visibleRows = rowsWithin(area.height());
+    int halfWidth = halfWidth(area);
+    if (choiceCount > visibleRows && halfWidth >= MINIMUM_COLUMN_WIDTH) {
+      return new ChoiceListLayout(area, choiceCount, 2, visibleRows, halfWidth);
+    }
+
+    return new ChoiceListLayout(area, choiceCount, 1, visibleRows, area.width());
   }
 
-  public static int buttonY(
-      ThemeArea choices, int index, int count, int buttonHeight, int spacing) {
-    int totalHeight = count * buttonHeight + Math.max(0, count - 1) * spacing;
-    int startY = choices.y() + Math.max(0, (choices.height() - totalHeight) / 2);
-    return startY + index * (buttonHeight + spacing);
+  public static int neededHeight(
+      ThemeArea area, int choiceCount, int widestLabel, int availableHeight) {
+    int singleColumnHeight = heightOfRows(choiceCount);
+    int halfWidth = halfWidth(area);
+    if (choiceCount <= rowsWithin(area.height()) || halfWidth < MINIMUM_COLUMN_WIDTH) {
+      return singleColumnHeight;
+    }
+
+    boolean labelsFitTwoColumns = widestLabel + 2 * LABEL_PADDING <= halfWidth;
+    return labelsFitTwoColumns || singleColumnHeight > availableHeight
+        ? heightOfRows((choiceCount + 1) / 2)
+        : singleColumnHeight;
+  }
+
+  public static int wholeRowsHeight(int height, int choiceCount) {
+    return choiceCount == 0 ? 0 : heightOfRows(rowsWithin(height));
+  }
+
+  private static int rowsWithin(int height) {
+    return Math.max(1, (height + BUTTON_SPACING) / ROW_HEIGHT);
+  }
+
+  private static int heightOfRows(int rows) {
+    return rows == 0 ? 0 : rows * ROW_HEIGHT - BUTTON_SPACING;
+  }
+
+  private static int halfWidth(ThemeArea area) {
+    return (area.width() - BUTTON_SPACING) / 2;
+  }
+
+  public int rowCount() {
+    return (this.choiceCount + this.columns - 1) / this.columns;
+  }
+
+  public int lastFirstRow() {
+    return Math.max(0, this.rowCount() - this.visibleRows);
+  }
+
+  public boolean fits() {
+    return this.lastFirstRow() == 0;
+  }
+
+  public boolean isVisible(int index, int firstRow) {
+    int visibleRow = index / this.columns - firstRow;
+    return visibleRow >= 0 && visibleRow < this.visibleRows;
+  }
+
+  public int buttonX(int index) {
+    return this.area.x() + (index % this.columns) * (this.buttonWidth + BUTTON_SPACING);
+  }
+
+  public int buttonY(int index, int firstRow) {
+    int shownRows = Math.min(this.rowCount(), this.visibleRows);
+    int unusedHeight = this.area.height() - (shownRows * ROW_HEIGHT - BUTTON_SPACING);
+    return this.area.y()
+        + Math.max(0, unusedHeight / 2)
+        + (index / this.columns - firstRow) * ROW_HEIGHT;
   }
 }

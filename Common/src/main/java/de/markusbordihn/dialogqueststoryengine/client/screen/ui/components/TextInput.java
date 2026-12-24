@@ -19,12 +19,15 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -78,6 +81,12 @@ public class TextInput extends Widget {
   public void focus() {
     this.ensureEditBox();
     this.editBox.setFocused(true);
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    boolean focused = this.editBox != null && this.editBox.isFocused();
+    return List.of(VanillaWidgetView.editBox(this, this.getValue(), this.maxLength, focused));
   }
 
   private void ensureEditBox() {

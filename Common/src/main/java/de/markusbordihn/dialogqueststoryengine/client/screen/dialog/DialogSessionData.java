@@ -19,22 +19,27 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.dialog;
 
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDisplayEntry;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 
 public record DialogSessionData(
     UUID sessionId,
     ResourceLocation dialogId,
-    String nodeId,
     String speakerKey,
     String textKey,
-    List<String> allowedChoiceIds,
-    Map<String, String> choiceLabels,
+    DialogPresentation presentation,
+    List<DialogChoiceDisplayEntry> choices,
     int revision) {
 
   public DialogSessionData {
-    allowedChoiceIds = List.copyOf(allowedChoiceIds);
+    choices = List.copyOf(choices);
+  }
+
+  public boolean hasOnlyLockedChoices() {
+    return !this.choices.isEmpty()
+        && this.choices.stream().allMatch(DialogChoiceDisplayEntry::locked);
   }
 }

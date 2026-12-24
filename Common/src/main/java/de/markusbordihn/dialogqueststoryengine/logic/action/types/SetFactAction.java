@@ -30,6 +30,7 @@ import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
@@ -129,6 +130,7 @@ public record SetFactAction(FactScope scope, String fact, FactValue value) imple
       return;
     }
 
-    actionContext.playerState().setFact(this.scope, this.fact, this.value);
+    PlayerStateService.setFact(
+        actionContext.playerState(), this.scope, this.fact, this.value);
   }
 }

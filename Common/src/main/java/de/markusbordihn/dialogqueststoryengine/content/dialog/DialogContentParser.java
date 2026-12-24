@@ -22,12 +22,14 @@ package de.markusbordihn.dialogqueststoryengine.content.dialog;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.content.ConditionalCandidateParser;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
-import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogMood;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeVariant;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.UnavailableChoiceMode;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
@@ -38,10 +40,12 @@ import de.markusbordihn.dialogqueststoryengine.logic.action.ActionParser;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionParser;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public final class DialogContentParser {
@@ -57,11 +61,11 @@ public final class DialogContentParser {
   static final String FIELD_NEXT = "next";
   static final String FIELD_CLOSE = "close";
   static final String FIELD_ONCE = "once";
-  static final String FIELD_PRESENTATION = "presentation";
-  static final String FIELD_PORTRAIT = "portrait";
-  static final String FIELD_SCENE = "scene";
-  static final String FIELD_MOOD = "mood";
-  static final String FIELD_THEME = "theme";
+  static final String FIELD_FALLBACK_NEXT = "fallback_next";
+  static final String FIELD_VARIANTS = "variants";
+  static final String FIELD_UNAVAILABLE = "unavailable";
+  static final String FIELD_UNAVAILABLE_REASON_KEY = "unavailable_reason_key";
+  static final String FIELD_UNAVAILABLE_CHOICES = "unavailable_choices";
 
   private DialogContentParser() {}
 
@@ -109,8 +113,56 @@ public final class DialogContentParser {
       return ParseResult.failure(issues);
     }
 
+    reportMissingFallbacks(startNode.get(), nodes, id, filePath, issues);
+
+    Optional<UnavailableChoiceMode> unavailableChoices =
+        OptionalFieldReader.enumValue(
+            jsonObject,
+            FIELD_UNAVAILABLE_CHOICES,
+            FIELD_UNAVAILABLE_CHOICES,
+            UnavailableChoiceMode.class,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
+    DialogPresentation presentation =
+        DialogPresentationParser.parse(
+            jsonObject, DialogPresentationParser.FIELD_PRESENTATION, id, filePath, issues);
     return ParseResult.success(
-        new DialogDefinition(id, schema.get(), startNode.get(), nodes), issues);
+        new DialogDefinition(
+            id, schema.get(), startNode.get(), nodes, unavailableChoices, presentation),
+        issues);
+  }
+
+  private static void reportMissingFallbacks(
+      String startNode,
+      Map<String, DialogNodeDefinition> nodes,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    Set<String> nodesEnteredWithoutFallback = new HashSet<>(Set.of(startNode));
+    for (DialogNodeDefinition node : nodes.values()) {
+      node.choices().stream()
+          .filter(choice -> choice.fallbackNext().isEmpty())
+          .forEach(choice -> choice.next().ifPresent(nodesEnteredWithoutFallback::add));
+      node.fallbackNext().ifPresent(nodesEnteredWithoutFallback::add);
+      node.choices().forEach(
+          choice -> choice.fallbackNext().ifPresent(nodesEnteredWithoutFallback::add));
+    }
+
+    for (DialogNodeDefinition node : nodes.values()) {
+      if (!node.conditions().isUnconditional()
+          && node.fallbackNext().isEmpty()
+          && nodesEnteredWithoutFallback.contains(node.id())) {
+        issues.add(
+            ContentIssue.of(
+                IssueCode.MISSING_DIALOG_FALLBACK,
+                ContentType.DIALOG,
+                id,
+                filePath,
+                FIELD_NODES + "." + node.id() + "." + FIELD_FALLBACK_NEXT));
+      }
+    }
   }
 
   private static Map<String, DialogNodeDefinition> parseNodes(
@@ -167,6 +219,7 @@ public final class DialogContentParser {
       return Optional.empty();
     }
 
+    String nodePath = FIELD_NODES + "." + nodeId;
     List<DialogChoiceDefinition> choices = List.of();
     if (nodeJson.has(FIELD_CHOICES)) {
       if (!nodeJson.get(FIELD_CHOICES).isJsonArray()) {
@@ -176,7 +229,7 @@ public final class DialogContentParser {
                 ContentType.DIALOG,
                 id,
                 filePath,
-                FIELD_NODES + "." + nodeId + "." + FIELD_CHOICES,
+                nodePath + "." + FIELD_CHOICES,
                 Map.of("expected", "array")));
       } else {
         choices =
@@ -189,12 +242,76 @@ public final class DialogContentParser {
               ContentType.DIALOG,
               id,
               filePath,
-              FIELD_NODES + "." + nodeId + "." + FIELD_CHOICES));
+              nodePath + "." + FIELD_CHOICES));
     }
 
-    DialogPresentation presentation = parsePresentation(nodeJson, nodeId, id, filePath, issues);
+    DialogPresentation presentation =
+        DialogPresentationParser.parse(
+            nodeJson,
+            nodePath + "." + DialogPresentationParser.FIELD_PRESENTATION,
+            id,
+            filePath,
+            issues);
+    ConditionGroup conditions =
+        ConditionParser.parseConditionsField(
+            nodeJson, FIELD_CONDITIONS, ContentType.DIALOG, id, filePath, issues);
+    Optional<String> fallbackNext =
+        OptionalFieldReader.string(
+            nodeJson,
+            FIELD_FALLBACK_NEXT,
+            nodePath + "." + FIELD_FALLBACK_NEXT,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
+    List<DialogNodeVariant> variants =
+        ConditionalCandidateParser.parseList(
+            nodeJson,
+            FIELD_VARIANTS,
+            nodePath + "." + FIELD_VARIANTS,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues,
+            (variantJson, path, variantConditions, priority) ->
+                parseVariant(variantJson, path, variantConditions, priority, id, filePath, issues));
     return Optional.of(
-        new DialogNodeDefinition(nodeId, speakerKey.get(), textKey.get(), choices, presentation));
+        new DialogNodeDefinition(
+            nodeId,
+            speakerKey.get(),
+            textKey.get(),
+            choices,
+            presentation,
+            conditions,
+            fallbackNext,
+            variants));
+  }
+
+  private static Optional<DialogNodeVariant> parseVariant(
+      JsonObject variantJson,
+      String path,
+      ConditionGroup conditions,
+      int priority,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    Optional<String> textKey =
+        JsonFieldReader.readString(
+            variantJson, FIELD_TEXT_KEY, ContentType.DIALOG, id, filePath, issues);
+    if (textKey.isEmpty()) {
+      return Optional.empty();
+    }
+
+    Optional<String> speakerKey =
+        OptionalFieldReader.string(
+            variantJson,
+            FIELD_SPEAKER_KEY,
+            path + "." + FIELD_SPEAKER_KEY,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
+    return Optional.of(new DialogNodeVariant(conditions, priority, speakerKey, textKey.get()));
   }
 
   private static List<DialogChoiceDefinition> parseChoices(
@@ -287,81 +404,56 @@ public final class DialogContentParser {
       return Optional.empty();
     }
 
-    return Optional.of(
-        new DialogChoiceDefinition(
-            choiceId.get(), labelKey.get(), conditions, actions, next, close, once));
-  }
-
-  private static DialogPresentation parsePresentation(
-      JsonObject nodeJson,
-      String nodeId,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    if (!nodeJson.has(FIELD_PRESENTATION) || !nodeJson.get(FIELD_PRESENTATION).isJsonObject()) {
-      return DialogPresentation.EMPTY;
-    }
-
-    JsonObject presentationJson = nodeJson.getAsJsonObject(FIELD_PRESENTATION);
-    String path = FIELD_NODES + "." + nodeId + "." + FIELD_PRESENTATION + ".";
-    return new DialogPresentation(
-        OptionalFieldReader.resourceLocation(
-            presentationJson,
-            FIELD_PORTRAIT,
-            path + FIELD_PORTRAIT,
-            ContentType.DIALOG,
-            id,
-            filePath,
-            issues),
-        OptionalFieldReader.resourceLocation(
-            presentationJson,
-            FIELD_SCENE,
-            path + FIELD_SCENE,
-            ContentType.DIALOG,
-            id,
-            filePath,
-            issues),
-        parseMood(presentationJson, path, id, filePath, issues),
-        OptionalFieldReader.resourceLocation(
-            presentationJson,
-            FIELD_THEME,
-            path + FIELD_THEME,
-            ContentType.DIALOG,
-            id,
-            filePath,
-            issues));
-  }
-
-  private static Optional<DialogMood> parseMood(
-      JsonObject presentationJson,
-      String path,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    Optional<String> raw =
+    Optional<String> fallbackNext =
         OptionalFieldReader.string(
-            presentationJson,
-            FIELD_MOOD,
-            path + FIELD_MOOD,
+            choiceJson,
+            FIELD_FALLBACK_NEXT,
+            choicePath + "." + FIELD_FALLBACK_NEXT,
             ContentType.DIALOG,
             id,
             filePath,
             issues);
-    if (raw.isEmpty()) {
-      return Optional.empty();
-    }
-
-    Optional<DialogMood> mood = DialogMood.fromKey(raw.get());
-    if (mood.isEmpty()) {
+    if (fallbackNext.isPresent() && next.isEmpty()) {
       issues.add(
           ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
+              IssueCode.MISSING_FIELD,
               ContentType.DIALOG,
               id,
               filePath,
-              path + FIELD_MOOD,
-              Map.of("value", raw.get())));
+              choicePath + "." + FIELD_NEXT));
     }
-    return mood;
+
+    Optional<UnavailableChoiceMode> unavailable =
+        OptionalFieldReader.enumValue(
+            choiceJson,
+            FIELD_UNAVAILABLE,
+            choicePath + "." + FIELD_UNAVAILABLE,
+            UnavailableChoiceMode.class,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
+    Optional<String> unavailableReasonKey =
+        OptionalFieldReader.string(
+            choiceJson,
+            FIELD_UNAVAILABLE_REASON_KEY,
+            choicePath + "." + FIELD_UNAVAILABLE_REASON_KEY,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
+
+    return Optional.of(
+        new DialogChoiceDefinition(
+            choiceId.get(),
+            labelKey.get(),
+            conditions,
+            actions,
+            next,
+            close,
+            once,
+            fallbackNext,
+            unavailable,
+            unavailableReasonKey));
   }
 }

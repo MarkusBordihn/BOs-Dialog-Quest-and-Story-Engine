@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
@@ -58,6 +59,27 @@ class DialogReachabilityValidatorTest {
 
     assertTrue(
         issues.stream().anyMatch(issue -> issue.code() == IssueCode.UNREACHABLE_DIALOG_NODE));
+  }
+
+  @Test
+  void fallbackNodeIsReachable() {
+    DialogNodeDefinition root =
+        new DialogNodeDefinition(
+            "root",
+            "npc",
+            "text.root",
+            List.of(),
+            DialogPresentation.EMPTY,
+            ConditionGroup.ALWAYS_TRUE,
+            Optional.of("refusal"),
+            List.of());
+    DialogNodeDefinition refusal =
+        new DialogNodeDefinition("refusal", "npc", "text.refusal", List.of());
+    DialogDefinition dialog =
+        new DialogDefinition(TEST_ID, 1, "root", Map.of("root", root, "refusal", refusal));
+    DialogContentRegistry.replaceAll(Map.of(TEST_ID, dialog));
+
+    assertTrue(new DialogReachabilityValidator().validate().isEmpty());
   }
 
   @Test

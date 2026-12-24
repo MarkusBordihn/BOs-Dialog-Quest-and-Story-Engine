@@ -38,6 +38,12 @@ public class PlayerSyncGameTest {
   }
 
   @GameTest(template = "dialog_quest_and_story_engine:gametest.3x3x3")
+  public void markersFollowTimeWeatherAndLevel(GameTestHelper helper) {
+    PlayerSyncGameTestHelper.markersFollowTimeWeatherAndLevel(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "dialog_quest_and_story_engine:gametest.3x3x3")
   public void editorReceivesServerContent(GameTestHelper helper) {
     PlayerSyncGameTestHelper.editorReceivesServerContent(helper);
     helper.succeed();

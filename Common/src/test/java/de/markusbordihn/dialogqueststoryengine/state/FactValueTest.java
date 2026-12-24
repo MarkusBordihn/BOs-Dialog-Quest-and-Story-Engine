@@ -28,6 +28,8 @@ import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class FactValueTest {
 
@@ -94,6 +96,23 @@ class FactValueTest {
     tag.putString("value", "x");
 
     assertNull(FactValue.fromNbt(tag));
+  }
+
+  @Test
+  void parseDerivesTheTypeFromTheText() {
+    assertEquals(FactValue.of(true), FactValue.parse("True"));
+    assertEquals(FactValue.of(false), FactValue.parse("false"));
+    assertEquals(FactValue.of(7L), FactValue.parse("7"));
+    assertEquals(FactValue.of(7L), FactValue.parse("7.0"));
+    assertEquals(FactValue.of(1.5), FactValue.parse("1.5"));
+    assertEquals(FactValue.of(-0.5), FactValue.parse("-.5"));
+    assertEquals(FactValue.of("gold"), FactValue.parse("gold"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"5d", "1f", "1e3", "0x1p3", "NaN", "Infinity", "-", "1.", ""})
+  void parseKeepsTextThatOnlyJavaReadsAsNumber(String text) {
+    assertEquals(FactValue.of(text), FactValue.parse(text));
   }
 
   @Test

@@ -21,6 +21,8 @@ package de.markusbordihn.dialogqueststoryengine.client.screen.editor;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -171,9 +173,27 @@ public final class ConditionEditorSpecs {
     json.addProperty("scope", "player");
     json.addProperty("fact", fact.trim());
     if (value != null) {
-      json.addProperty("value", value.trim());
+      json.add("value", typedValue(value.trim()));
     }
     return json.toString();
+  }
+
+  private static JsonPrimitive typedValue(String text) {
+    FactValue factValue = FactValue.parse(text);
+    if (factValue instanceof FactValue.BooleanValue booleanValue) {
+      return new JsonPrimitive(booleanValue.value());
+    }
+
+    if (factValue instanceof FactValue.LongValue longValue) {
+      return new JsonPrimitive(longValue.value());
+    }
+
+    if (factValue instanceof FactValue.DoubleValue doubleValue
+        && Double.isFinite(doubleValue.value())) {
+      return new JsonPrimitive(doubleValue.value());
+    }
+
+    return new JsonPrimitive(text);
   }
 
   private static String stringValue(JsonObject json, String field) {

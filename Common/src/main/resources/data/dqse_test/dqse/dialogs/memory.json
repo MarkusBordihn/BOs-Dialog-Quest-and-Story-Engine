@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "start_node": "start",
+  "unavailable_choices": "lock",
+  "nodes": {
+    "start": {
+      "speaker_key": "test.guide.name",
+      "text_key": "test.dialog.memory.start.text",
+      "variants": [
+        {
+          "text_key": "test.dialog.memory.start.returning.text",
+          "conditions": [
+            {"type": "dqse:dialog_node_visited", "dialog": "dqse_test:memory", "node": "start"}
+          ]
+        }
+      ],
+      "choices": [
+        {
+          "id": "locked",
+          "label_key": "test.dialog.memory.start.choice.locked",
+          "unavailable_reason_key": "test.dialog.memory.start.choice.locked.reason",
+          "conditions": [
+            {
+              "type": "dqse:fact_equals",
+              "scope": "player",
+              "fact": "dqse_test.memory_unlocked",
+              "value": true
+            }
+          ],
+          "next": "start"
+        },
+        {
+          "id": "hidden",
+          "label_key": "test.dialog.memory.start.choice.hidden",
+          "unavailable": "hide",
+          "conditions": [
+            {
+              "type": "dqse:fact_equals",
+              "scope": "player",
+              "fact": "dqse_test.memory_unlocked",
+              "value": true
+            }
+          ],
+          "next": "start"
+        },
+        {
+          "id": "unlock",
+          "label_key": "test.dialog.memory.start.choice.unlock",
+          "actions": [
+            {
+              "type": "dqse:set_fact",
+              "scope": "player",
+              "fact": "dqse_test.memory_unlocked",
+              "value": true
+            }
+          ],
+          "next": "start"
+        },
+        {
+          "id": "goodbye",
+          "label_key": "test.dialog.memory.start.choice.goodbye",
+          "close": true
+        }
+      ]
+    }
+  }
+}

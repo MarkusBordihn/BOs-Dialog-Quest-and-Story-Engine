@@ -37,7 +37,7 @@ public final class ResourceClientEvents {
   public static void registerReloadListeners(Consumer<PreparableReloadListener> registrar) {
     log.info("{} Resource Pack loaders ...", Constants.LOG_REGISTER_PREFIX);
     BuiltinLayoutScreens.register();
-    registrar.accept(new StoryEntryLoader());
     registrar.accept(new ThemeLoader());
+    registrar.accept(new StoryEntryLoader());
   }
 }

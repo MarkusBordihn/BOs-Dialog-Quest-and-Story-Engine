@@ -67,6 +67,7 @@ public class DialogOverviewScreen extends BaseScreen {
     table.addColumn("column.nodes", 0.2f);
     table.setEntryHeight(20);
     table.setEntryRenderer(this::renderEntry);
+    table.setEntryName(summary -> summary.id().toString());
     table.setOnSelect(
         summary -> ClientCommandSender.send("dqse dialog open " + summary.id()));
     table.setSearchable(summary -> summary.id() + " " + summary.startNode());

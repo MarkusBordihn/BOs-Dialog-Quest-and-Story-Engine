@@ -23,6 +23,17 @@
     "logical_height": {"type": "integer", "minimum": 1},
     "min_scale": {"type": "number", "exclusiveMinimum": 0},
     "max_scale": {"type": "number", "exclusiveMinimum": 0},
+    "growth": {
+      "type": "string",
+      "enum": ["none", "up", "down", "both"],
+      "default": "none",
+      "description": "Dialogs only: direction in which the panel grows with its text and choices"
+    },
+    "max_height": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Dialogs only: tallest panel in logical pixels, otherwise the window is the limit"
+    },
     "anchor": {
       "type": "string",
       "enum": [

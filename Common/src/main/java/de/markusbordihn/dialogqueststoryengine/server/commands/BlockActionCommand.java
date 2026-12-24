@@ -85,7 +85,7 @@ public class BlockActionCommand extends Command {
                     Commands.argument("pos", BlockPosArgument.blockPos())
                         .then(
                             Commands.argument("storyId", ResourceLocationArgument.id())
-                                .suggests(ContentIdSuggestions.STORY_ENTRIES)
+                                .suggests(ContentIdSuggestions.INTERACTIVE_STORIES)
                                 .executes(
                                     context ->
                                         executeSetInteractive(

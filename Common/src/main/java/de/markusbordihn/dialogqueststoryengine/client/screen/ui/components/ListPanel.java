@@ -19,14 +19,18 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class ListPanel<T> extends ScrollPanel {
 
@@ -37,6 +41,7 @@ public class ListPanel<T> extends ScrollPanel {
   private int entryHeight = 18;
   private Consumer<T> onSelect;
   private EntryRenderer<T> entryRenderer;
+  private Function<T, String> entryName = String::valueOf;
 
   public ListPanel(int posX, int posY, int width, int height) {
     super(posX, posY, width, height);
@@ -67,6 +72,10 @@ public class ListPanel<T> extends ScrollPanel {
     this.entryRenderer = renderer;
   }
 
+  public void setEntryName(Function<T, String> entryName) {
+    this.entryName = entryName;
+  }
+
   public T getSelected() {
     return this.selectedIndex >= 0 && this.selectedIndex < this.items.size()
         ? this.items.get(this.selectedIndex)
@@ -79,6 +88,26 @@ public class ListPanel<T> extends ScrollPanel {
 
   public void setSelectedIndex(int index) {
     this.selectedIndex = index;
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    List<AbstractWidget> views = new ArrayList<>();
+    for (int i = 0; i < this.items.size(); i++) {
+      int entryY = this.getContentY() + i * this.entryHeight;
+      if (entryY < this.getY() || entryY + this.entryHeight > this.getY() + this.height) {
+        continue;
+      }
+
+      views.add(
+          VanillaWidgetView.text(
+              Component.literal(this.entryName.apply(this.items.get(i))),
+              this.getContentX(),
+              entryY,
+              this.getInnerWidth() - SCROLLBAR_INSET,
+              this.entryHeight));
+    }
+    return views;
   }
 
   @Override

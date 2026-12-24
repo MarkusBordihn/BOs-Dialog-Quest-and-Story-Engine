@@ -19,12 +19,17 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 public class TitleBar extends Widget {
 
@@ -37,6 +42,19 @@ public class TitleBar extends Widget {
     super(posX, posY, width, HEIGHT);
     this.titleGetter = titleGetter;
     this.closeButton = new CloseButton(0, 0, onClose);
+  }
+
+  @Override
+  public List<AbstractWidget> vanillaViews() {
+    List<AbstractWidget> views = new ArrayList<>();
+    views.add(
+        VanillaWidgetView.text(
+            Component.literal(this.titleGetter.get()),
+            this.getX() + 6,
+            this.getY() + 4,
+            ScaledText.SCALE_SMALL));
+    views.addAll(this.closeButton.vanillaViews());
+    return views;
   }
 
   @Override

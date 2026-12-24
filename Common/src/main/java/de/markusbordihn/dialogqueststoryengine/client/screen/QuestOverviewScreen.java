@@ -30,6 +30,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
 public class QuestOverviewScreen extends BaseScreen {
@@ -67,9 +68,10 @@ public class QuestOverviewScreen extends BaseScreen {
     table.addColumn("column.rewards", 0.15f);
     table.setEntryHeight(20);
     table.setEntryRenderer(this::renderEntry);
+    table.setEntryName(summary -> summary.id().toString());
     table.setOnSelect(
         summary -> ClientCommandSender.send("dqse quest start " + summary.id()));
-    table.setSearchable(summary -> summary.id() + " " + summary.titleKey());
+    table.setSearchable(summary -> summary.id() + " " + I18n.get(summary.titleKey()));
     table.setItems(EditorContentClientData.quests());
     this.addWidget(table);
   }
@@ -97,7 +99,7 @@ public class QuestOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        summary.titleKey(),
+        I18n.get(summary.titleKey()),
         x + columnOffsets[1],
         y + 3,
         palette.onSurfaceLow(),

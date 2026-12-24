@@ -99,8 +99,10 @@ public record ActionDataEntry(
     return withResource(ActionType.MARK_STORY_READ, DATA_STORY_ID, storyId);
   }
 
-  public static ActionDataEntry removeFact(ResourceLocation factId) {
-    return withResource(ActionType.REMOVE_FACT, DATA_FACT_ID, factId);
+  public static ActionDataEntry removeFact(String factKey) {
+    CompoundTag data = new CompoundTag();
+    data.putString(DATA_FACT_ID, factKey);
+    return new ActionDataEntry(UUID.randomUUID(), ActionType.REMOVE_FACT, data);
   }
 
   public static ActionDataEntry giveItem(ResourceLocation itemId, int count) {
@@ -141,9 +143,9 @@ public record ActionDataEntry(
     return new ActionDataEntry(UUID.randomUUID(), ActionType.SEND_MESSAGE, data);
   }
 
-  public static ActionDataEntry setFact(ResourceLocation factId, String value) {
+  public static ActionDataEntry setFact(String factKey, String value) {
     CompoundTag data = new CompoundTag();
-    data.putString(DATA_FACT_ID, factId.toString());
+    data.putString(DATA_FACT_ID, factKey);
     data.putString(DATA_FACT_VALUE, value);
     return new ActionDataEntry(UUID.randomUUID(), ActionType.SET_FACT, data);
   }
@@ -219,8 +221,8 @@ public record ActionDataEntry(
     return this.data.getString(DATA_SPEAKER);
   }
 
-  public ResourceLocation factId() {
-    return ResourceLocation.tryParse(this.data.getString(DATA_FACT_ID));
+  public String factKey() {
+    return this.data.getString(DATA_FACT_ID);
   }
 
   public String factValue() {

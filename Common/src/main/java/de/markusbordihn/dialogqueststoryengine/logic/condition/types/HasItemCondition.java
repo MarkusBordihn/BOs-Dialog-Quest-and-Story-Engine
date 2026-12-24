@@ -27,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,7 +35,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
-public record HasItemCondition(ResourceLocation itemId, int count) implements Condition {
+public record HasItemCondition(ResourceLocation itemId, int count) implements WorldStateCondition {
 
   public static final ResourceLocation TYPE_ID =
       new ResourceLocation(Constants.MOD_NAMESPACE, "has_item");

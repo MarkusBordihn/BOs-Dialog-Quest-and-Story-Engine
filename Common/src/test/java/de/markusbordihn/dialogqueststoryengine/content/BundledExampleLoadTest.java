@@ -100,7 +100,15 @@ class BundledExampleLoadTest {
   @Test
   void bundledTestNamespaceInteractionsLoadWithoutIssues() {
     for (String name :
-        List.of("join_welcome", "area_banner", "compass_message", "paper_dialog", "book_courier")) {
+        List.of(
+            "join_welcome",
+            "area_banner",
+            "compass_message",
+            "paper_dialog",
+            "book_courier",
+            "entity_dialog",
+            "entity_message",
+            "stone_bricks_message")) {
       assertLoadsWithoutIssues(
           "data/dqse_test/dqse/interactions/" + name + ".json",
           (id, json) -> InteractionContentParser.parse(id, name + ".json", json));
@@ -109,12 +117,13 @@ class BundledExampleLoadTest {
 
   @Test
   void bundledTestNamespaceDialogQuestAndMarkerLoadWithoutIssues() {
-    for (String name : List.of("guide", "courier")) {
+    for (String name : List.of("guide", "courier", "memory", "object_conditions", "styles")) {
       assertLoadsWithoutIssues(
           "data/dqse_test/dqse/dialogs/" + name + ".json",
           (id, json) -> DialogContentParser.parse(id, name + ".json", json));
     }
-    for (String name : List.of("delivery_quest", "chain_intro", "chain_finale")) {
+    for (String name :
+        List.of("delivery_quest", "chain_intro", "chain_finale", "kill_quest", "overview_quest")) {
       assertLoadsWithoutIssues(
           "data/dqse_test/dqse/quests/" + name + ".json",
           (id, json) -> QuestContentParser.parse(id, name + ".json", json));
@@ -138,6 +147,9 @@ class BundledExampleLoadTest {
     assertLoadsWithoutIssues(
         "data/dqse_example/dqse/interactive_story/village_intro.json",
         (id, json) -> InteractiveStoryContentParser.parse(id, "village_intro.json", json));
+    assertLoadsWithoutIssues(
+        "data/dqse_test/dqse/interactive_story/guide_story.json",
+        (id, json) -> InteractiveStoryContentParser.parse(id, "guide_story.json", json));
   }
 
   @Test
@@ -152,7 +164,7 @@ class BundledExampleLoadTest {
     assertLoadsWithoutIssues(
         "assets/dqse_example/dqse/themes/builtin_holopad.json",
         (id, json) -> ThemeParser.parse(id, "builtin_holopad.json", json));
-    for (String name : List.of("default_dialog", "default_holopad")) {
+    for (String name : List.of("dialog/standard", "dialog/letterbox", "default_holopad")) {
       assertLoadsWithoutIssues(
           "assets/dialog_quest_and_story_engine/dqse/themes/" + name + ".json",
           (id, json) -> ThemeParser.parse(id, name + ".json", json));

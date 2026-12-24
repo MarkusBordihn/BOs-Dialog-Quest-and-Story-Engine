@@ -25,7 +25,6 @@ import de.markusbordihn.dialogqueststoryengine.content.AbstractJsonContentLoader
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.data.theme.Theme;
-import de.markusbordihn.dialogqueststoryengine.story.entry.StoryEntryThemeLinker;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 
@@ -55,7 +54,6 @@ public class ThemeLoader extends AbstractJsonContentLoader<Theme> {
   @Override
   protected void commit(Map<ResourceLocation, Theme> loaded) {
     loaded.values().forEach(ThemeClientRegistry::put);
-    StoryEntryThemeLinker.validate();
   }
 
   @Override

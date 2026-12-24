@@ -19,25 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.data.dialog;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-
-class DialogMoodTest {
-
-  @Test
-  void fromKeyIsCaseInsensitive() {
-    assertEquals(Optional.of(DialogMood.HAPPY), DialogMood.fromKey("happy"));
-    assertEquals(Optional.of(DialogMood.HAPPY), DialogMood.fromKey("HAPPY"));
-    assertEquals(Optional.of(DialogMood.SURPRISED), DialogMood.fromKey("Surprised"));
-  }
-
-  @Test
-  void fromKeyReturnsEmptyForUnknownOrBlank() {
-    assertTrue(DialogMood.fromKey("ecstatic").isEmpty());
-    assertTrue(DialogMood.fromKey(null).isEmpty());
-    assertTrue(DialogMood.fromKey("").isEmpty());
-  }
+public enum UnavailableChoiceMode {
+  HIDE,
+  LOCK
 }
