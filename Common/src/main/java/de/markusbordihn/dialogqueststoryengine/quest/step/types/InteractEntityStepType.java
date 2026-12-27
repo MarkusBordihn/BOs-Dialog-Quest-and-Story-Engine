@@ -25,11 +25,15 @@ import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepContext;
 import de.markusbordihn.dialogqueststoryengine.registry.QuestStepHandler;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -42,21 +46,43 @@ public final class InteractEntityStepType implements QuestStepHandler {
 
   static final String FIELD_TARGET = "target";
 
-  static boolean matches(String targetSpec, UUID entityUuid, ResourceLocation entityTypeId) {
-    if (isUuid(targetSpec)) {
-      return entityUuid != null && entityUuid.equals(UUID.fromString(targetSpec));
+  public static Optional<MarkerTarget> target(RawQuestStep step) {
+    JsonObject jsonObject = step.typeSpecificJson();
+    if (!TYPE_ID.equals(step.type())
+        || !jsonObject.has(FIELD_TARGET)
+        || !jsonObject.get(FIELD_TARGET).isJsonPrimitive()) {
+      return Optional.empty();
     }
-    ResourceLocation targetTypeId = ResourceLocation.tryParse(targetSpec);
-    return targetTypeId != null && targetTypeId.equals(entityTypeId);
+
+    return parseTarget(jsonObject.get(FIELD_TARGET).getAsString());
+  }
+
+  static boolean matches(String targetSpec, UUID entityUuid, ResourceLocation entityTypeId) {
+    return parseTarget(targetSpec)
+        .filter(target -> matches(target, entityUuid, entityTypeId))
+        .isPresent();
+  }
+
+  private static boolean matches(
+      MarkerTarget target, UUID entityUuid, ResourceLocation entityTypeId) {
+    if (target instanceof MarkerTarget.EntityTarget entityTarget) {
+      return entityTarget.entityId().equals(entityUuid);
+    }
+    return target instanceof MarkerTarget.EntityTypeTarget entityTypeTarget
+        && entityTypeTarget.entityTypeId().equals(entityTypeId);
+  }
+
+  private static Optional<MarkerTarget> parseTarget(String targetSpec) {
+    try {
+      return Optional.of(new MarkerTarget.EntityTarget(UUID.fromString(targetSpec)));
+    } catch (IllegalArgumentException notAUuid) {
+      return Optional.ofNullable(ResourceLocation.tryParse(targetSpec))
+          .map(MarkerTarget.EntityTypeTarget::new);
+    }
   }
 
   private static boolean isUuid(String value) {
-    try {
-      UUID.fromString(value);
-      return true;
-    } catch (IllegalArgumentException ignored) {
-      return false;
-    }
+    return parseTarget(value).filter(MarkerTarget.EntityTarget.class::isInstance).isPresent();
   }
 
   @Override
@@ -100,16 +126,22 @@ public final class InteractEntityStepType implements QuestStepHandler {
   }
 
   @Override
-  public void onEntityInteract(QuestStepContext context, Entity target) {
-    JsonObject jsonObject = context.step().typeSpecificJson();
-    if (!jsonObject.has(FIELD_TARGET) || !jsonObject.get(FIELD_TARGET).isJsonPrimitive()) {
-      return;
+  public Set<QuestStepTrigger> triggers(RawQuestStep step) {
+    MarkerTarget target = target(step).orElse(null);
+    if (target instanceof MarkerTarget.EntityTarget entityTarget) {
+      return Set.of(QuestStepTrigger.entityInteract(entityTarget.entityId()));
     }
+    if (target instanceof MarkerTarget.EntityTypeTarget entityTypeTarget) {
+      return Set.of(QuestStepTrigger.entityInteract(entityTypeTarget.entityTypeId()));
+    }
+    return Set.of();
+  }
 
-    String targetSpec = jsonObject.get(FIELD_TARGET).getAsString();
+  @Override
+  public void onEntityInteract(QuestStepContext context, Entity target) {
     ResourceLocation entityTypeId = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType());
-    if (matches(targetSpec, target.getUUID(), entityTypeId)) {
-      context.progress(1);
-    }
+    target(context.step())
+        .filter(stepTarget -> matches(stepTarget, target.getUUID(), entityTypeId))
+        .ifPresent(stepTarget -> context.progress(1));
   }
 }

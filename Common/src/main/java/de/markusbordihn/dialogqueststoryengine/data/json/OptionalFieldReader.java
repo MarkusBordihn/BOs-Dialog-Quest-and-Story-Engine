@@ -19,14 +19,18 @@
 
 package de.markusbordihn.dialogqueststoryengine.data.json;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import net.minecraft.ResourceLocationException;
 import net.minecraft.resources.ResourceLocation;
 
@@ -121,6 +125,70 @@ public final class OptionalFieldReader {
     return element.getAsBoolean();
   }
 
+  public static float decimal(
+      JsonObject jsonObject,
+      String field,
+      String path,
+      float defaultValue,
+      ContentType contentType,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (!jsonObject.has(field)) {
+      return defaultValue;
+    }
+
+    JsonElement element = jsonObject.get(field);
+    if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+      reportInvalidType(contentType, id, filePath, path, "number", issues);
+      return defaultValue;
+    }
+
+    return element.getAsFloat();
+  }
+
+  public static Optional<JsonObject> object(
+      JsonObject jsonObject,
+      String field,
+      String path,
+      ContentType contentType,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (!jsonObject.has(field)) {
+      return Optional.empty();
+    }
+
+    JsonElement element = jsonObject.get(field);
+    if (!element.isJsonObject()) {
+      reportInvalidType(contentType, id, filePath, path, "object", issues);
+      return Optional.empty();
+    }
+
+    return Optional.of(element.getAsJsonObject());
+  }
+
+  public static JsonArray array(
+      JsonObject jsonObject,
+      String field,
+      String path,
+      ContentType contentType,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (!jsonObject.has(field)) {
+      return new JsonArray();
+    }
+
+    JsonElement element = jsonObject.get(field);
+    if (!element.isJsonArray()) {
+      reportInvalidType(contentType, id, filePath, path, "array", issues);
+      return new JsonArray();
+    }
+
+    return element.getAsJsonArray();
+  }
+
   public static Optional<ResourceLocation> resourceLocation(
       JsonObject jsonObject,
       String field,
@@ -172,9 +240,15 @@ public final class OptionalFieldReader {
               id,
               filePath,
               path,
-              Map.of("value", raw.get())));
+              Map.of("value", raw.get(), "expected", names(enumType))));
     }
     return value;
+  }
+
+  private static <E extends Enum<E>> String names(Class<E> enumType) {
+    return Arrays.stream(enumType.getEnumConstants())
+        .map(constant -> constant.name().toLowerCase(Locale.ROOT))
+        .collect(Collectors.joining(", "));
   }
 
   private static void reportInvalidType(

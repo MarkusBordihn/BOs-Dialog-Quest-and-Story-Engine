@@ -22,15 +22,21 @@ package de.markusbordihn.dialogqueststoryengine.state;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.data.PlayerStateSchema;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepState;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.migration.PlayerStateMigration;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -93,7 +99,7 @@ class PlayerStateCodecTest {
     PlayerState original = new PlayerState(TEST_UUID);
     QuestProgress questProgress = new QuestProgress(QuestState.COMPLETED);
     questProgress.putStep("find_artifact", StepProgress.completed(1));
-    questProgress.setLastRewardedRevision(questProgress.revision());
+    questProgress.setCompletionActionsApplied(true);
     original.putQuestDirect(QUEST_ID, questProgress);
 
     PlayerState restored = PlayerStateCodec.fromNbt(PlayerStateCodec.toNbt(original), TEST_UUID);
@@ -103,7 +109,7 @@ class PlayerStateCodecTest {
     StepProgress restoredStep = restoredQuest.steps().get("find_artifact");
     assertTrue(restoredStep.complete());
     assertEquals(StepState.COMPLETED, restoredStep.state());
-    assertEquals(questProgress.lastRewardedRevision(), restoredQuest.lastRewardedRevision());
+    assertTrue(restoredQuest.completionActionsApplied());
   }
 
   @Test
@@ -119,14 +125,61 @@ class PlayerStateCodecTest {
   }
 
   @Test
-  void corruptNbtReturnsEmptyState() {
-    CompoundTag corruptNbt = new CompoundTag();
-    corruptNbt.putString("dialog_quest_and_story_engine", "not_a_compound");
+  void corruptNbtIsRejected() {
+    CompoundTag corruptRoot = new CompoundTag();
+    corruptRoot.putString(Constants.MOD_ID, "not_a_compound");
+    CompoundTag corruptQuests = PlayerStateCodec.toNbt(new PlayerState(TEST_UUID));
+    corruptQuests.getCompound(Constants.MOD_ID).putString("quests", "not_a_list");
 
-    PlayerState recovered = PlayerStateCodec.fromNbt(corruptNbt, TEST_UUID);
+    for (CompoundTag corruptNbt : List.of(corruptRoot, corruptQuests)) {
+      assertThrows(
+          IllegalArgumentException.class, () -> PlayerStateCodec.fromNbt(corruptNbt, TEST_UUID));
+    }
+  }
 
-    assertEquals(TEST_UUID, recovered.playerUuid());
-    assertTrue(recovered.allQuests().isEmpty());
+  @Test
+  void migrationKeepsAllTagTypes() {
+    CompoundTag oldData = new CompoundTag();
+    oldData.putInt("schema", PlayerStateSchema.CURRENT - 1);
+    oldData.putLong("long", Long.MAX_VALUE);
+    oldData.putByteArray("bytes", new byte[] {1, 2});
+    ListTag facts = new ListTag();
+    facts.add(new CompoundTag());
+    oldData.put("facts", facts);
+
+    CompoundTag migrated =
+        PlayerStateCodec.migrate(
+            oldData, List.of(new RenameLongMigration(PlayerStateSchema.CURRENT)));
+
+    CompoundTag expected = oldData.copy();
+    expected.remove("long");
+    expected.putLong("renamed_long", Long.MAX_VALUE);
+    assertEquals(expected, migrated);
+  }
+
+  @Test
+  void missingMigrationIsRejected() {
+    CompoundTag oldData = new CompoundTag();
+    oldData.putInt("schema", PlayerStateSchema.CURRENT - 1);
+
+    assertThrows(
+        IllegalArgumentException.class, () -> PlayerStateCodec.migrate(oldData, List.of()));
+  }
+
+  private record RenameLongMigration(int targetSchema) implements PlayerStateMigration {
+
+    @Override
+    public int sourceSchema() {
+      return this.targetSchema - 1;
+    }
+
+    @Override
+    public CompoundTag migrate(CompoundTag data) {
+      CompoundTag migrated = data.copy();
+      migrated.putLong("renamed_long", data.getLong("long"));
+      migrated.remove("long");
+      return migrated;
+    }
   }
 
   @Test

@@ -72,6 +72,7 @@ final class StorySessionFlow {
           Constants.LOG_PREFIX,
           storyId,
           player.getName().getString());
+      SessionSupport.warnOperator(player, "Interactive story not found: " + storyId);
       return null;
     }
 

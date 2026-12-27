@@ -69,6 +69,7 @@ public class QuestStepTrackerGameTestHelper {
 
       mockPlayer.getInventory().add(new ItemStack(Items.OAK_LOG, 5));
       QuestStepEvents.handleItemPickup(mockPlayer);
+      QuestStepEvents.flushItemPickups(playerUuid);
 
       StepProgress stepProgress = playerState.getQuest(FIRST_QUEST).steps().get("collect_item");
       GameTestHelpers.assertEquals(
@@ -162,6 +163,7 @@ public class QuestStepTrackerGameTestHelper {
       QuestService.startQuest(playerState, HUNT_QUEST);
 
       QuestStepEvents.handleItemPickup(mockPlayer);
+      QuestStepEvents.flushItemPickups(playerUuid);
       Entity villager = helper.spawn(EntityType.VILLAGER, new BlockPos(1, 2, 1));
       QuestStepEvents.handleEntityInteract(mockPlayer, villager);
       LivingEntity pig = helper.spawn(EntityType.PIG, new BlockPos(1, 2, 1));

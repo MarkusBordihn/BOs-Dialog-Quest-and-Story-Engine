@@ -20,7 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
+import de.markusbordihn.dialogqueststoryengine.validation.ValidationService;
 import java.util.Collection;
+import java.util.List;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -48,6 +53,7 @@ public class ReloadCommand extends Command {
     sendInfoMessage(source, "Reloading data packs ...");
     server
         .reloadResources(selectedPackIds)
+        .thenRun(() -> reportIssues(source))
         .exceptionally(
             exception -> {
               source.sendFailure(
@@ -56,5 +62,28 @@ public class ReloadCommand extends Command {
               return null;
             });
     return 1;
+  }
+
+  private static void reportIssues(CommandSourceStack source) {
+    ValidationService.validateWithAdvancements(source.getServer());
+    List<ContentIssue> issues = ContentIssueTracker.issues();
+    long errorCount = ValidateCommand.countIssues(issues, IssueSeverity.ERROR);
+    String result =
+        "Reloaded data packs with "
+            + errorCount
+            + " error(s) and "
+            + ValidateCommand.countIssues(issues, IssueSeverity.WARNING)
+            + " warning(s).";
+    if (issues.isEmpty()) {
+      sendSuccessMessage(source, result);
+      return;
+    }
+
+    String resultWithHint = result + " Use '/dqse validate' to list them.";
+    if (errorCount > 0) {
+      sendFailureMessage(source, resultWithHint);
+    } else {
+      sendInfoMessage(source, resultWithHint);
+    }
   }
 }

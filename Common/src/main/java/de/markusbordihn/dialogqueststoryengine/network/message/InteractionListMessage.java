@@ -63,7 +63,13 @@ public record InteractionListMessage(
       TargetKind targetKind,
       ResourceLocation dimension,
       BlockPos blockPos) {
-    this(entries, targetId, targetKind, dimension, blockPos, ActionDiagnostics.formatFor(targetId));
+    this(
+        entries,
+        targetId,
+        targetKind,
+        dimension,
+        blockPos,
+        ActionDiagnostics.formatWithMissingContent(targetId, entries));
   }
 
   public static InteractionListMessage create(FriendlyByteBuf buffer) {
@@ -123,32 +129,22 @@ public record InteractionListMessage(
             new BreadcrumbBar.Segment("Interactions", InteractionOverviewScreen::open));
 
     Minecraft minecraft = Minecraft.getInstance();
-    if (this.entries.isEmpty()) {
-      minecraft.execute(
-          () -> {
-            if (minecraft.screen instanceof BaseScreen.ScreenWrapper) {
-              return;
-            }
-            new InteractionConfigScreen(templateEntry, true, baseAncestors, targetLabel)
-                .openScreen();
-          });
-    } else if (this.entries.size() == 1) {
-      minecraft.execute(
-          () -> {
-            if (minecraft.screen instanceof BaseScreen.ScreenWrapper) {
-              return;
-            }
-            new InteractionConfigScreen(this.entries.get(0), false, baseAncestors, targetLabel)
-                .openScreen();
-          });
-    } else {
-      InteractionSelectScreen.openWithEntries(
-          this.entries,
-          this.targetId,
-          this.targetKind,
-          this.dimension,
-          this.blockPos,
-          baseAncestors);
-    }
+    minecraft.execute(
+        () -> {
+          if (minecraft.screen instanceof BaseScreen.ScreenWrapper) {
+            return;
+          }
+
+          BaseScreen screen =
+              switch (this.entries.size()) {
+                case 0 ->
+                    new InteractionConfigScreen(templateEntry, true, baseAncestors, targetLabel);
+                case 1 ->
+                    new InteractionConfigScreen(
+                        this.entries.get(0), false, baseAncestors, targetLabel);
+                default -> new InteractionSelectScreen(templateEntry, baseAncestors, targetLabel);
+              };
+          screen.openScreen();
+        });
   }
 }

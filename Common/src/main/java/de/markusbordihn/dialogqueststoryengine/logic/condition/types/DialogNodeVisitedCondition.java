@@ -26,11 +26,13 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public record DialogNodeVisitedCondition(ResourceLocation dialogId, String nodeId, boolean visited)
@@ -65,8 +67,17 @@ public record DialogNodeVisitedCondition(ResourceLocation dialogId, String nodeI
   }
 
   @Override
+  public Set<StateDependency> dependencies() {
+    return Set.of(new StateDependency.Fact(FactScope.PLAYER, this.factKey()));
+  }
+
+  @Override
   public boolean evaluate(ConditionContext conditionContext) {
-    String factKey = DialogMemoryKeys.DEFAULT.visitedNode(this.dialogId, this.nodeId);
-    return conditionContext.playerState().hasFact(FactScope.PLAYER, factKey) == this.visited;
+    return conditionContext.playerState().hasFact(FactScope.PLAYER, this.factKey())
+        == this.visited;
+  }
+
+  private String factKey() {
+    return DialogMemoryKeys.DEFAULT.visitedNode(this.dialogId, this.nodeId);
   }
 }

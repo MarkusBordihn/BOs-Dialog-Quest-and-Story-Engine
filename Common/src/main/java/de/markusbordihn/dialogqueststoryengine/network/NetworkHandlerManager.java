@@ -38,6 +38,7 @@ import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDelt
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogRemovePacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogResetPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogUpsertPacket;
+import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestProgressSnapshotPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestRewardClaimResultPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.ResetProgressPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.SessionRejectedPacket;
@@ -122,6 +123,10 @@ public final class NetworkHandlerManager {
         StoryDeltaPacket.MESSAGE_ID, StoryDeltaPacket.class, StoryDeltaPacket::create);
     networkHandler.registerClientNetworkMessageHandler(
         QuestDeltaPacket.MESSAGE_ID, QuestDeltaPacket.class, QuestDeltaPacket::create);
+    networkHandler.registerClientNetworkMessageHandler(
+        QuestProgressSnapshotPacket.MESSAGE_ID,
+        QuestProgressSnapshotPacket.class,
+        QuestProgressSnapshotPacket::create);
     networkHandler.registerClientNetworkMessageHandler(
         QuestRewardClaimResultPacket.MESSAGE_ID,
         QuestRewardClaimResultPacket.class,

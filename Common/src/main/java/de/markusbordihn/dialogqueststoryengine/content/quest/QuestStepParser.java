@@ -21,9 +21,13 @@ package de.markusbordihn.dialogqueststoryengine.content.quest;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.content.LocalIdCheck;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.utils.DependencyGraph;
 import java.util.ArrayList;
@@ -42,6 +46,7 @@ final class QuestStepParser {
   private static final String FIELD_STEPS = "steps";
   private static final String FIELD_REQUIRES = "requires";
   private static final String FIELD_TYPE = "type";
+  private static final List<String> AMOUNT_FIELDS = List.of("required", "amount", "count");
 
   private QuestStepParser() {}
 
@@ -49,12 +54,14 @@ final class QuestStepParser {
       JsonObject logicJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
     Map<String, RawQuestStep> steps = new LinkedHashMap<>();
 
-    if (!logicJson.has(FIELD_STEPS) || !logicJson.get(FIELD_STEPS).isJsonObject()) {
+    Optional<JsonObject> stepsJson =
+        OptionalFieldReader.object(
+            logicJson, FIELD_STEPS, FIELD_STEPS, ContentType.QUEST, id, filePath, issues);
+    if (stepsJson.isEmpty()) {
       return steps;
     }
 
-    for (Map.Entry<String, JsonElement> stepEntry :
-        logicJson.getAsJsonObject(FIELD_STEPS).entrySet()) {
+    for (Map.Entry<String, JsonElement> stepEntry : stepsJson.get().entrySet()) {
       String stepId = stepEntry.getKey();
 
       if (!stepEntry.getValue().isJsonObject()) {
@@ -92,6 +99,7 @@ final class QuestStepParser {
                 parseStepDescriptionKey(stepJson, stepId, id, filePath, issues),
                 parseStepRequires(stepJson, stepId, id, filePath, issues),
                 stepJson));
+        reportInvalidAmounts(stepJson, stepId, id, filePath, issues);
       } catch (ResourceLocationException e) {
         issues.add(
             ContentIssue.of(
@@ -105,6 +113,29 @@ final class QuestStepParser {
     }
 
     return steps;
+  }
+
+  private static void reportInvalidAmounts(
+      JsonObject stepJson,
+      String stepId,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    String type = stepJson.get(FIELD_TYPE).getAsString();
+    if (!type.startsWith(Constants.MOD_NAMESPACE + ":")) {
+      return;
+    }
+
+    for (String field : AMOUNT_FIELDS) {
+      OptionalFieldReader.positiveInteger(
+          stepJson,
+          field,
+          FIELD_STEPS + "." + stepId + "." + field,
+          ContentType.QUEST,
+          id,
+          filePath,
+          issues);
+    }
   }
 
   private static Optional<String> parseStepDescriptionKey(
@@ -181,6 +212,16 @@ final class QuestStepParser {
       List<ContentIssue> issues) {
     boolean valid = true;
     for (RawQuestStep step : steps.values()) {
+      valid &= keptAllRequires(step);
+      valid &=
+          !LocalIdCheck.reportInvalid(
+              step.id(),
+              IssueSeverity.ERROR,
+              FIELD_STEPS + "." + step.id(),
+              ContentType.QUEST,
+              id,
+              filePath,
+              issues);
       String path = FIELD_STEPS + "." + step.id() + "." + FIELD_REQUIRES;
       Set<String> seen = new HashSet<>();
       for (String required : step.requires()) {
@@ -219,6 +260,12 @@ final class QuestStepParser {
     }
 
     return validateNoPrerequisiteCycle(steps, id, filePath, issues) && valid;
+  }
+
+  private static boolean keptAllRequires(RawQuestStep step) {
+    JsonElement requires = step.typeSpecificJson().get(FIELD_REQUIRES);
+    return requires == null
+        || (requires.isJsonArray() && requires.getAsJsonArray().size() == step.requires().size());
   }
 
   private static boolean validateNoPrerequisiteCycle(

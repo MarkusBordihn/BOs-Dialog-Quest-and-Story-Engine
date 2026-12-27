@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.gametest;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.markusbordihn.dialogqueststoryengine.client.ClientProgressState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestAvailability;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
@@ -40,15 +41,20 @@ import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogRemovePacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDisplayCatalogUpsertPacket;
+import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestDisplayCatalogService;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
+import de.markusbordihn.dialogqueststoryengine.state.LoginProgressSync;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import de.markusbordihn.dialogqueststoryengine.state.QuestCatalogSync;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgressSync;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -64,6 +70,8 @@ public class QuestCatalogGameTestHelper {
       new ResourceLocation("test", "catalog_fact_gated");
   private static final String VISIBILITY_FACT = "test.catalog_visible";
   private static final ResourceLocation MANUAL_STEP = new ResourceLocation("dqse", "manual");
+  private static final int RANDOM_CHANGES = 900;
+  private static final int RANDOM_CHANGES_PER_RELOAD = 200;
 
   private QuestCatalogGameTestHelper() {}
 
@@ -160,7 +168,7 @@ public class QuestCatalogGameTestHelper {
 
       PlayerStateService.setFact(
           playerUuid, FactScope.PLAYER, VISIBILITY_FACT, FactValue.of(true));
-      QuestCatalogSync.handleServerTick(player.server);
+      QuestCatalogSync.sendChanges(player);
       GameTestHelpers.assertEquals(
           helper,
           "Quest appears once its visibility fact is set",
@@ -168,7 +176,7 @@ public class QuestCatalogGameTestHelper {
           lastCatalogAvailability(network, FACT_GATED));
 
       PlayerStateService.removeFact(playerUuid, FactScope.PLAYER, VISIBILITY_FACT);
-      QuestCatalogSync.handleServerTick(player.server);
+      QuestCatalogSync.sendChanges(player);
       GameTestHelpers.assertEquals(
           helper,
           "Quest is removed from the client when the fact is gone",
@@ -177,6 +185,63 @@ public class QuestCatalogGameTestHelper {
     } finally {
       teardownEnvironment(playerUuid, network, previous);
     }
+  }
+
+  public static void clientMatchesServerAfterRandomChanges(GameTestHelper helper) {
+    ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    UUID playerUuid = player.getUUID();
+    CapturingNetworkTestHandler network = installEnvironment();
+    RandomQuestWorld world = new RandomQuestWorld(1);
+    Map<ResourceLocation, QuestDefinition> previous =
+        QuestRegistryTestSupport.install(world.quests());
+    try {
+      PlayerStateService.onPlayerDataLoaded(playerUuid, new CompoundTag());
+      PlayerState playerState = PlayerStateService.get(playerUuid).orElseThrow();
+      LoginProgressSync.send(player);
+      for (int i = 1; i <= RANDOM_CHANGES; i++) {
+        if (i % RANDOM_CHANGES_PER_RELOAD == 0) {
+          QuestRegistryTestSupport.restore(world.quests());
+        }
+        world.change(player, playerState);
+        if (i % 3 != 0) {
+          continue;
+        }
+
+        QuestCatalogSync.sendChanges(player);
+        network.captured().forEach(NetworkMessageRecord::handleClient);
+        network.clear();
+        GameTestHelpers.assertEquals(
+            helper,
+            "Client quests after change " + i,
+            serverQuests(playerState),
+            ClientProgressState.quests());
+        GameTestHelpers.assertEquals(
+            helper,
+            "Client catalog after change " + i,
+            Set.copyOf(QuestDisplayCatalogService.visibleCatalog(player, playerState)),
+            Set.copyOf(ClientProgressState.catalog().values()));
+      }
+    } finally {
+      ClientProgressState.clear();
+      teardownEnvironment(playerUuid, network, previous);
+    }
+  }
+
+  private static Map<ResourceLocation, ClientProgressState.ClientQuestProgress> serverQuests(
+      PlayerState playerState) {
+    Map<ResourceLocation, ClientProgressState.ClientQuestProgress> quests = new HashMap<>();
+    playerState
+        .allQuests()
+        .forEach(
+            (questId, progress) ->
+                quests.put(
+                    questId,
+                    new ClientProgressState.ClientQuestProgress(
+                        progress.state(),
+                        progress.steps(),
+                        progress.rewardClaimState(),
+                        progress.revision())));
+    return quests;
   }
 
   private static QuestAvailability lastCatalogAvailability(

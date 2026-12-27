@@ -22,12 +22,15 @@ package de.markusbordihn.dialogqueststoryengine.data.action;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 public record ActionDataEntry(
     UUID id, ActionType type, CompoundTag data, int priority, String condition) {
 
+  private static final int MAXIMUM_CONDITION_LENGTH = 8192;
+  private static final long MAXIMUM_DATA_BYTES = 32_768;
   private static final String TAG_ID = "Id";
   private static final String TAG_TYPE = "Type";
   private static final String TAG_DATA = "Data";
@@ -165,9 +168,9 @@ public record ActionDataEntry(
   public static ActionDataEntry readFromBuffer(FriendlyByteBuf buffer) {
     UUID id = buffer.readUUID();
     ActionType type = buffer.readEnum(ActionType.class);
-    CompoundTag data = buffer.readNbt();
+    CompoundTag data = buffer.readNbt(new NbtAccounter(MAXIMUM_DATA_BYTES));
     int priority = buffer.readInt();
-    String condition = buffer.readUtf();
+    String condition = buffer.readUtf(MAXIMUM_CONDITION_LENGTH);
     return new ActionDataEntry(
         id, type, data != null ? data : new CompoundTag(), priority, condition);
   }

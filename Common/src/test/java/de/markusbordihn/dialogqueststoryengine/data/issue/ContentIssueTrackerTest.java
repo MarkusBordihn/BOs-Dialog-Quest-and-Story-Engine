@@ -119,7 +119,7 @@ class ContentIssueTrackerTest {
   void errorsForExcludesWarnings() {
     ContentIssueTracker.record(
         ContentIssue.of(
-            IssueCode.DUPLICATE_ID, ContentType.STORY_ENTRY, TEST_ID, "test.json", null));
+            IssueCode.UNKNOWN_FIELD, ContentType.STORY_ENTRY, TEST_ID, "test.json", null));
 
     List<ContentIssue> errors = ContentIssueTracker.errorsFor(ContentType.STORY_ENTRY);
 

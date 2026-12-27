@@ -61,6 +61,7 @@ final class DialogSessionFlow {
           Constants.LOG_PREFIX,
           dialogId,
           player.getName().getString());
+      SessionSupport.warnOperator(player, "Dialog not found: " + dialogId);
       return null;
     }
 
@@ -73,6 +74,8 @@ final class DialogSessionFlow {
           startNode,
           dialogId,
           player.getName().getString());
+      SessionSupport.warnOperator(
+          player, "Start node '" + startNode + "' not found in dialog " + dialogId);
       return null;
     }
 

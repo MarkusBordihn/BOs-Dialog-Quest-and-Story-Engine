@@ -19,11 +19,13 @@
 
 package de.markusbordihn.dialogqueststoryengine.item;
 
+import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.InteractionListMessage;
+import de.markusbordihn.dialogqueststoryengine.network.message.OpenOverviewScreenMessage;
 import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
 import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.List;
@@ -34,6 +36,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -64,9 +67,7 @@ public class InteractionWandItem extends Item {
 
   private static InteractionResult openEditor(
       ServerPlayer player, UUID targetId, TargetKind kind, Level level, BlockPos blockPos) {
-    if (!player.hasPermissions(2)) {
-      player.sendSystemMessage(
-          Component.literal("Insufficient permissions.").withStyle(ChatFormatting.RED));
+    if (!canUseEditor(player)) {
       return InteractionResult.FAIL;
     }
 
@@ -78,6 +79,36 @@ public class InteractionWandItem extends Item {
         new InteractionListMessage(
             existing, targetId, kind, level.dimension().location(), blockPos));
     return InteractionResult.SUCCESS;
+  }
+
+  private static boolean canUseEditor(ServerPlayer player) {
+    if (player.hasPermissions(2)) {
+      return true;
+    }
+
+    player.sendSystemMessage(
+        Component.literal("Insufficient permissions.").withStyle(ChatFormatting.RED));
+    return false;
+  }
+
+  @Override
+  public InteractionResultHolder<ItemStack> use(
+      Level level, Player player, InteractionHand hand) {
+    ItemStack itemStack = player.getItemInHand(hand);
+    if (hand != InteractionHand.MAIN_HAND) {
+      return InteractionResultHolder.pass(itemStack);
+    }
+
+    if (player instanceof ServerPlayer serverPlayer) {
+      if (!canUseEditor(serverPlayer)) {
+        return InteractionResultHolder.fail(itemStack);
+      }
+
+      EditorContentSync.send(serverPlayer);
+      NetworkHandlerManager.sendToPlayer(
+          serverPlayer, new OpenOverviewScreenMessage(ScreenType.MAIN));
+    }
+    return InteractionResultHolder.success(itemStack);
   }
 
   @Override
@@ -103,7 +134,10 @@ public class InteractionWandItem extends Item {
   public void appendHoverText(
       ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
     tooltip.add(
-        Component.literal("Right-click block/entity: open interaction config")
+        Component.translatable(this.getDescriptionId() + ".tooltip.target")
+            .withStyle(ChatFormatting.GRAY));
+    tooltip.add(
+        Component.translatable(this.getDescriptionId() + ".tooltip.air")
             .withStyle(ChatFormatting.GRAY));
   }
 

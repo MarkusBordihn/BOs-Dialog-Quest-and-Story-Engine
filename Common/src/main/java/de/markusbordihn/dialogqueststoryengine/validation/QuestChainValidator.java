@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.validation;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
@@ -46,7 +47,8 @@ public class QuestChainValidator implements ContentValidator {
         QuestChainSimulator.simulate(
             QuestContentRegistry.all(),
             DialogContentRegistry.all(),
-            InteractionContentRegistry.all());
+            InteractionContentRegistry.all(),
+            InteractiveStoryContentRegistry.all());
 
     List<ContentIssue> issues = new ArrayList<>();
     results.forEach(

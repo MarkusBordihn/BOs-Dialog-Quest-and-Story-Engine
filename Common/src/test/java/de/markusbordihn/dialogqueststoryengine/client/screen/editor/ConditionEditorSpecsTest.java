@@ -41,6 +41,8 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ConditionEditorSpecsTest {
 
@@ -56,7 +58,21 @@ class ConditionEditorSpecsTest {
     assertEquals(
         "", ConditionEditorSpecs.get(ConditionEditorSpecs.Kind.NONE).build().apply("", ""));
     assertEquals(ConditionEditorSpecs.Kind.NONE, ConditionEditorSpecs.kindOf(""));
-    assertEquals(ConditionEditorSpecs.Kind.NONE, ConditionEditorSpecs.kindOf("not json"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "not json",
+        "{}",
+        "{\"type\":\"dqse:any\",\"conditions\":[]}",
+        "{\"type\":\"dqse:fact_equals\",\"scope\":\"world\",\"fact\":\"dqse:x\",\"value\":true}",
+        "{\"type\":\"dqse:fact_equals\",\"scope\":\"player\",\"fact\":\"dqse:x\",\"value\":\"true\"}",
+        "{\"type\":\"dqse:quest_state\",\"quest\":\"dqse:first_quest\",\"state\":\"failed\"}",
+        "{\"type\":\"dqse:has_item\",\"item\":\"#minecraft:logs\",\"count\":2}"
+      })
+  void conditionsTheFieldsCannotKeepAreCustom(String conditionJson) {
+    assertEquals(ConditionEditorSpecs.Kind.CUSTOM, ConditionEditorSpecs.kindOf(conditionJson));
   }
 
   @Test
@@ -70,7 +86,7 @@ class ConditionEditorSpecsTest {
   @Test
   void everyBuildableKindRoundTripsThroughClassifyAndRead() {
     for (ConditionEditorSpecs.Kind kind : ConditionEditorSpecs.Kind.values()) {
-      if (kind == ConditionEditorSpecs.Kind.NONE) {
+      if (kind == ConditionEditorSpecs.Kind.NONE || kind == ConditionEditorSpecs.Kind.CUSTOM) {
         continue;
       }
       ConditionEditorSpecs.Spec spec = ConditionEditorSpecs.get(kind);

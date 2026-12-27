@@ -27,17 +27,21 @@ import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionCo
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.DialogEntry;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionBinding;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
+import de.markusbordihn.dialogqueststoryengine.logic.action.types.OpenDialogAction;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.BuiltinConditions;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -85,9 +89,14 @@ class DialogReferenceValidatorTest {
   }
 
   private static List<IssueCode> validate(String dialogs) {
+    return validate(parseInteraction(dialogs).value().orElseThrow());
+  }
+
+  private static List<IssueCode> validate(InteractionDefinition interaction) {
     return DialogReferenceValidator.validateContent(
+            List.of(),
             List.of(guideDialog()),
-            List.of(parseInteraction(dialogs).value().orElseThrow()),
+            List.of(interaction),
             List.of(),
             List.of())
         .stream()
@@ -127,6 +136,27 @@ class DialogReferenceValidatorTest {
     assertEquals(
         List.of(IssueCode.DIALOG_CHOICE_NOT_REMEMBERED),
         validate(entryWithCondition(choiceSelected("repeatable"))));
+  }
+
+  @Test
+  void openDialogActions_areChecked() {
+    BiFunction<String, String, InteractionDefinition> interactionOpening =
+        (namespace, path) ->
+            new InteractionDefinition(
+                new ResourceLocation("test", "opener"),
+                1,
+                InteractionEventType.ON_PLAYER_JOIN,
+                new InteractionBinding.PlayerBinding(),
+                ConditionGroup.ALWAYS_TRUE,
+                new ActionList(
+                    List.of(new OpenDialogAction(new ResourceLocation(namespace, path)))),
+                false,
+                List.of());
+
+    assertTrue(validate(interactionOpening.apply("test", "guide")).isEmpty());
+    assertEquals(
+        List.of(IssueCode.UNKNOWN_DIALOG_REFERENCE),
+        validate(interactionOpening.apply("test", "missing")));
   }
 
   @Test

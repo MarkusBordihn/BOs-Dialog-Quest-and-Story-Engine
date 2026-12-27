@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
@@ -79,11 +80,10 @@ public record AdvanceQuestStepAction(ResourceLocation questId, String stepId, in
       return Action.NOOP;
     }
 
-    int amount = 1;
-    if (jsonObject.has("amount") && jsonObject.get("amount").isJsonPrimitive()) {
-      amount = Math.max(1, jsonObject.get("amount").getAsInt());
-    }
-
+    int amount =
+        OptionalFieldReader.positiveInteger(
+                jsonObject, "amount", "amount", contentType, contentId, filePath, issues)
+            .orElse(1);
     return new AdvanceQuestStepAction(questId, stepId, amount);
   }
 

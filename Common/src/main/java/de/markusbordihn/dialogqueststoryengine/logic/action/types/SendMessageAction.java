@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import java.util.List;
@@ -57,9 +58,9 @@ public record SendMessageAction(String message, Optional<String> speaker) implem
     }
 
     Optional<String> speaker =
-        jsonObject.has("speaker") && jsonObject.get("speaker").isJsonPrimitive()
-            ? Optional.of(jsonObject.get("speaker").getAsString()).filter(value -> !value.isBlank())
-            : Optional.empty();
+        OptionalFieldReader.string(
+                jsonObject, "speaker", "speaker", contentType, contentId, filePath, issues)
+            .filter(value -> !value.isBlank());
 
     return new SendMessageAction(message, speaker);
   }

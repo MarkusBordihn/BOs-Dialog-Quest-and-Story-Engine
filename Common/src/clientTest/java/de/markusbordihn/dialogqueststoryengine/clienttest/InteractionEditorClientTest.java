@@ -32,6 +32,7 @@ class InteractionEditorClientTest extends EditorClientTestBase {
 
   private static final String TARGET_BLOCK = "minecraft:gold_block";
   private static final By REMOVE_BUTTON = By.text("Remove");
+  private static final By NEW_INTERACTION_BUTTON = By.text("+ New Interaction");
 
   private static void openFloorEditor() {
     client.lookAtPoint(PLATFORM_X + 0.5, STANDING_Y, TARGET_Z + 0.5);
@@ -49,15 +50,17 @@ class InteractionEditorClientTest extends EditorClientTestBase {
     client.assertLayoutClean();
     client.assertState(Until.not(Until.widgetPresent(REMOVE_BUTTON)));
     client.type(textField(0), "Pressure plate", true);
-    selectOption(By.text("RIGHT_CLICK"), "STEP_ON");
+    selectOption(By.text("Right-click"), "Step on");
     saveInteraction();
     client.await(Until.noScreen());
 
     openInteractionEditor();
     assertEquals("Pressure plate", client.widget(textField(0)).string("value"));
     client.await(
-        Until.widgetPresent(By.text("STEP_ON")), Until.not(Until.widgetEnabled(SAVE_BUTTON)));
-    awaitChatLine(() -> client.click(REMOVE_BUTTON), "Removed interaction 'Pressure plate'");
+        Until.widgetPresent(By.text("Step on")), Until.not(Until.widgetEnabled(SAVE_BUTTON)));
+    client.clickAndAwait(REMOVE_BUTTON, Until.widgetPresent(DELETE_BUTTON));
+    client.saveScreenshot("delete_interaction_confirmation");
+    awaitChatLine(() -> client.click(DELETE_BUTTON), "Removed interaction 'Pressure plate'");
     client.await(Until.noScreen());
 
     openInteractionEditor();
@@ -71,7 +74,7 @@ class InteractionEditorClientTest extends EditorClientTestBase {
     standOnPlatform(PLATFORM_X, 0, 0.0f, 0.0f);
     client.equip(INTERACTION_WAND);
     openFloorEditor();
-    selectOption(By.text("RIGHT_CLICK"), "STEP_ON");
+    selectOption(By.text("Right-click"), "Step on");
     saveInteraction();
     client.await(Until.noScreen());
     openFloorEditor();
@@ -104,6 +107,12 @@ class InteractionEditorClientTest extends EditorClientTestBase {
     client.useHeldItem();
     client.await(
         Until.screenInstanceOf(EDITOR_SCREEN_CLASS), Until.widgetPresent(By.text("ENTITY")));
+    client.click(By.text("Right-click"));
+    client.await(
+        Until.not(Until.widgetPresent(HOME_BUTTON)),
+        Until.not(Until.widgetPresent(By.text("Step on"))),
+        Until.not(Until.widgetPresent(By.text("Open holopad"))));
+    client.clickAndAwait(By.text("Right-click"), Until.widgetPresent(HOME_BUTTON));
     openActionEditor();
     fillAction("Send Message", "Nice day for trading.", null);
     addActionAndAwaitSummary("Send Message: Nice day for trading.");
@@ -134,18 +143,48 @@ class InteractionEditorClientTest extends EditorClientTestBase {
 
     client.useOnBlock(PLATFORM_X, STANDING_Y, TARGET_Z);
     client.await(
-        Until.widgetPresent(By.text("RIGHT_CLICK - First binding")),
-        Until.widgetPresent(By.text("STEP_ON - Second binding")));
+        Until.widgetPresent(By.text("Right-click - First binding")),
+        Until.widgetPresent(By.text("Step on - Second binding")));
     client.saveScreenshot("interaction_select");
     client.assertLayoutClean();
 
     client.clickAndAwait(
-        By.text("STEP_ON - Second binding"), Until.widgetPresent(EDIT_ACTIONS_BUTTON));
+        By.text("Step on - Second binding"), Until.widgetPresent(EDIT_ACTIONS_BUTTON));
     assertEquals("Second binding", client.widget(textField(0)).string("value"));
     client.pressKey("escape");
-    client.await(Until.widgetPresent(By.text("+ New Interaction")));
+    client.await(
+        Until.widgetPresent(NEW_INTERACTION_BUTTON),
+        Until.not(Until.widgetEnabled(NEW_INTERACTION_BUTTON)));
+  }
+
+  @Test
+  @DisplayName("A second interaction can be added from the first one and both stay")
+  void secondInteractionIsAddedWithoutRemovingTheFirst() {
+    placeTargetBlock(TARGET_BLOCK);
+    openInteractionEditor();
+    client.type(textField(0), "First binding", true);
+    saveInteraction();
+    client.await(Until.noScreen());
+
+    openInteractionEditor();
+    client.await(Until.widgetEnabled(NEW_INTERACTION_BUTTON));
+    client.saveScreenshot("interaction_editor_saved");
+    client.assertLayoutClean();
     client.clickAndAwait(
-        By.text("+ New Interaction"), Until.widgetPresent(EDIT_ACTIONS_BUTTON));
+        NEW_INTERACTION_BUTTON,
+        Until.not(Until.widgetPresent(REMOVE_BUTTON)),
+        Until.widgetPresent(By.text("Step on")));
     assertEquals("", client.widget(textField(0)).string("value"));
+    client.type(textField(0), "Second binding", true);
+    saveInteraction();
+    client.await(
+        Until.widgetPresent(REMOVE_BUTTON),
+        Until.not(Until.widgetEnabled(NEW_INTERACTION_BUTTON)));
+    closeEditor();
+
+    client.useOnBlock(PLATFORM_X, STANDING_Y, TARGET_Z);
+    client.await(
+        Until.widgetPresent(By.text("Right-click - First binding")),
+        Until.widgetPresent(By.text("Step on - Second binding")));
   }
 }

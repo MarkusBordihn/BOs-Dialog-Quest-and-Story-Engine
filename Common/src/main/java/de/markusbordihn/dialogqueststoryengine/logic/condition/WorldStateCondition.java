@@ -19,4 +19,13 @@
 
 package de.markusbordihn.dialogqueststoryengine.logic.condition;
 
-public interface WorldStateCondition extends Condition {}
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
+import java.util.Set;
+
+public interface WorldStateCondition extends Condition {
+
+  @Override
+  default Set<StateDependency> dependencies() {
+    return Set.of();
+  }
+}

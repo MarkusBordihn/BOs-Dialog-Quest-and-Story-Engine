@@ -42,6 +42,16 @@ public final class RewardClaimService {
   private RewardClaimService() {}
 
   public static Optional<QuestRewardClaimReason> claim(
+      ServerPlayer player, ResourceLocation questId) {
+    int currentRevision =
+        PlayerStateService.get(player.getUUID())
+            .map(playerState -> playerState.getQuest(questId))
+            .map(QuestProgress::revision)
+            .orElse(0);
+    return claim(player, questId, currentRevision);
+  }
+
+  public static Optional<QuestRewardClaimReason> claim(
       ServerPlayer player, ResourceLocation questId, int knownRevision) {
     PlayerState playerState = PlayerStateService.get(player.getUUID()).orElse(null);
     if (playerState == null) {
@@ -68,13 +78,17 @@ public final class RewardClaimService {
     }
 
     Optional<QuestRewardClaimReason> failure =
-        RewardGrantService.grantAll(player, definition.rewards().entries());
+        RewardGrantService.grantAll(
+            player,
+            definition.rewards().entries(),
+            () -> {
+              progress.setRewardClaimState(RewardClaimState.CLAIMED);
+              playerState.markDirty();
+            });
     if (failure.isPresent()) {
       return reject(player, questId, failure.get());
     }
 
-    progress.setRewardClaimState(RewardClaimState.CLAIMED);
-    playerState.markDirty();
     PlayerStateEvents.fireQuestChanged(
         player.getUUID(), new QuestChangeResult(questId, progress, Map.of(), true));
     NetworkHandlerManager.sendToPlayer(player, QuestRewardClaimResultPacket.success(questId));

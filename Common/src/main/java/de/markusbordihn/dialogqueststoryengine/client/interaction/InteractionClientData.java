@@ -23,10 +23,12 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 public final class InteractionClientData {
 
   private static List<InteractionEntry> entries = Collections.emptyList();
+  private static int revision;
 
   private InteractionClientData() {}
 
@@ -34,9 +36,18 @@ public final class InteractionClientData {
     return entries;
   }
 
+  public static List<InteractionEntry> getEntries(UUID targetId) {
+    return entries.stream().filter(entry -> entry.targetId().equals(targetId)).toList();
+  }
+
+  public static int revision() {
+    return revision;
+  }
+
   public static void apply(boolean reset, List<InteractionEntry> page) {
     List<InteractionEntry> updatedEntries = reset ? new ArrayList<>() : new ArrayList<>(entries);
     updatedEntries.addAll(page);
     entries = Collections.unmodifiableList(updatedEntries);
+    revision++;
   }
 }

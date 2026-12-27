@@ -20,14 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.network.message;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
-import de.markusbordihn.dialogqueststoryengine.client.screen.ActionOverviewScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.DialogOverviewScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.InteractionOverviewScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.MainScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.QuestOverviewScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
 import de.markusbordihn.dialogqueststoryengine.client.screen.StoryOverviewScreen;
-import de.markusbordihn.dialogqueststoryengine.client.screen.TaskOverviewScreen;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
@@ -62,9 +60,7 @@ public record OpenOverviewScreenMessage(ScreenType screenType) implements Networ
       case INTERACTIONS -> InteractionOverviewScreen.open();
       case DIALOGS -> DialogOverviewScreen.open(List.of());
       case QUESTS -> QuestOverviewScreen.open(List.of());
-      case TASKS -> TaskOverviewScreen.open(List.of());
       case STORIES -> StoryOverviewScreen.open(List.of());
-      case ACTIONS -> ActionOverviewScreen.open(List.of());
       default -> MainScreen.open();
     }
   }

@@ -20,6 +20,8 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.editor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
@@ -49,6 +51,38 @@ class ConditionEditorPanelTest {
   @Test
   void conditionTheEditorCannotDisplayIsKeptUnchanged() {
     assertEquals(NESTED_CONDITION, reload(NESTED_CONDITION));
+  }
+
+  @Test
+  void customConditionComesBackAfterTryingAnotherType() {
+    ConditionEditorPanel panel = new ConditionEditorPanel(null, () -> {});
+    panel.load(NESTED_CONDITION);
+
+    panel.selectKind(ConditionEditorSpecs.Kind.FACT_EXISTS);
+    assertTrue(panel.isIncomplete());
+    panel.selectKind(ConditionEditorSpecs.Kind.CUSTOM);
+
+    assertFalse(panel.isIncomplete());
+    assertEquals(NESTED_CONDITION, panel.conditionJson());
+  }
+
+  @Test
+  void selectedTypeWithoutValuesIsIncomplete() {
+    ConditionEditorPanel panel = new ConditionEditorPanel(null, () -> {});
+    panel.load("");
+    assertFalse(panel.isIncomplete());
+
+    panel.selectKind(ConditionEditorSpecs.Kind.FACT_EQUALS);
+
+    assertTrue(panel.isIncomplete());
+  }
+
+  @Test
+  void summaryNamesConditionsTheEditorCannotDisplay() {
+    ActionDataEntry action =
+        ActionDataEntry.giveExperience(7).withConditionAndPriority(NESTED_CONDITION, 0);
+
+    assertEquals("Give Experience: 7 xp  [if custom]", ActionSummary.describe(action));
   }
 
   @Test

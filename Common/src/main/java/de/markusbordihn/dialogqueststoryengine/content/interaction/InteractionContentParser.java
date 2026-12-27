@@ -110,16 +110,15 @@ public final class InteractionContentParser {
         ConditionParser.parseConditionsField(
             jsonObject, FIELD_CONDITIONS, ContentType.INTERACTION, id, filePath, issues);
 
-    ActionList actions = ActionList.EMPTY;
-    if (jsonObject.has(FIELD_ACTIONS) && jsonObject.get(FIELD_ACTIONS).isJsonArray()) {
-      actions =
-          ActionParser.parseList(
-              jsonObject.getAsJsonArray(FIELD_ACTIONS),
-              ContentType.INTERACTION,
-              id,
-              filePath,
-              issues);
-    }
+    ActionList actions =
+        ActionParser.parseActionsField(
+            jsonObject,
+            FIELD_ACTIONS,
+            FIELD_ACTIONS,
+            ContentType.INTERACTION,
+            id,
+            filePath,
+            issues);
 
     boolean once =
         jsonObject.has(FIELD_ONCE)

@@ -32,9 +32,11 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestPrerequis
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardClaimMode;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
+import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStateCodec;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.LinkedHashMap;
@@ -55,9 +57,10 @@ class RewardCompletionTest {
   private static final ResourceLocation AUTOMATIC = new ResourceLocation("test", "auto_reward");
   private static final ResourceLocation NO_REWARD = new ResourceLocation("test", "no_reward");
 
+  private int completionActionRuns;
   private PlayerState playerState;
 
-  private static QuestDefinition quest(ResourceLocation id, RewardSection rewards) {
+  private QuestDefinition quest(ResourceLocation id, RewardSection rewards) {
     return new QuestDefinition(
         id,
         1,
@@ -66,7 +69,7 @@ class RewardCompletionTest {
             "title", "desc", Optional.empty(), Optional.empty(), Optional.empty(), 0),
         new LogicSection(
             Optional.empty(), QuestPrerequisites.NONE, Map.of(), CompletionPolicy.ALL_STEPS, true),
-        ActionList.EMPTY,
+        new ActionList(List.of(context -> this.completionActionRuns++)),
         rewards);
   }
 
@@ -125,5 +128,31 @@ class RewardCompletionTest {
     QuestService.completeQuest(PLAYER, NO_REWARD);
 
     assertEquals(RewardClaimState.NONE, this.playerState.getQuest(NO_REWARD).rewardClaimState());
+  }
+
+  @Test
+  void completionActionsRunOnceOnQuestWithRewards() {
+    ActionContext actionContext = ActionContext.ofTest(this.playerState);
+    QuestService.startQuest(actionContext, MANUAL);
+
+    QuestService.completeQuest(actionContext, MANUAL);
+    QuestService.completeQuest(actionContext, MANUAL);
+
+    assertEquals(1, this.completionActionRuns);
+  }
+
+  @Test
+  void completionActionsOfOfflinePlayerRunOnceAfterReturn() {
+    QuestService.startQuest(PLAYER, MANUAL);
+    QuestService.completeQuest(PLAYER, MANUAL);
+    assertEquals(0, this.completionActionRuns);
+
+    PlayerState restored =
+        PlayerStateCodec.fromNbt(PlayerStateCodec.toNbt(this.playerState), PLAYER);
+    ActionContext actionContext = ActionContext.ofTest(restored);
+    QuestService.applyPendingCompletionActions(actionContext);
+    QuestService.applyPendingCompletionActions(actionContext);
+
+    assertEquals(1, this.completionActionRuns);
   }
 }

@@ -20,10 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.clienttest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiBounds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,7 +41,6 @@ class ActionEditorClientTest extends EditorClientTestBase {
   private static final By UPDATE_BUTTON = By.text("Update");
   private static final By EDIT_BUTTON = By.text("Edit");
   private static final By REMOVE_BUTTON = By.text("Remove");
-  private static final By DELETE_BUTTON = By.text("Delete");
   private static final By NO_CONDITION = By.text("Always (no condition)");
 
   private static void typePriority(int textFieldIndex, int priority) {
@@ -146,6 +147,26 @@ class ActionEditorClientTest extends EditorClientTestBase {
   }
 
   @Test
+  @DisplayName("An action with an unfinished condition cannot be added or saved")
+  void unfinishedConditionBlocksAddAndSave() {
+    placeTargetBlock(TARGET_BLOCK);
+    openInteractionEditor();
+    openActionEditor();
+    fillAction("Give Experience", "7", null);
+    client.await(Until.widgetEnabled(ADD_BUTTON));
+    selectOption(NO_CONDITION, "Fact exists");
+    client.await(
+        Until.not(Until.widgetEnabled(ADD_BUTTON)), Until.not(Until.widgetEnabled(SAVE_BUTTON)));
+    client.saveScreenshot("action_editor_unfinished_condition");
+
+    client.type(textField(2), "dqse_test.flag", true);
+    client.await(Until.widgetEnabled(ADD_BUTTON), Until.widgetEnabled(SAVE_BUTTON));
+    client.click(By.text("Clear"));
+    client.await(
+        Until.widgetPresent(NO_CONDITION), Until.not(Until.widgetEnabled(SAVE_BUTTON)));
+  }
+
+  @Test
   @DisplayName("Editing an action replaces it and the new value survives a world restart")
   void editedActionReplacesTheOldOneAndSurvivesRestart() {
     placeTargetBlock(TARGET_BLOCK);
@@ -173,7 +194,7 @@ class ActionEditorClientTest extends EditorClientTestBase {
   }
 
   @Test
-  @DisplayName("Deleting an action asks first, keeps it on cancel and removes it on confirm")
+  @DisplayName("Deleting an action asks first and only takes effect after saving")
   void deletingAnActionAsksForConfirmation() {
     placeTargetBlock(TARGET_BLOCK);
     addActionToTarget("Send Message", "Delete me", null, "Send Message: Delete me");
@@ -185,15 +206,51 @@ class ActionEditorClientTest extends EditorClientTestBase {
     client.saveScreenshot("delete_action_confirmation");
     client.clickAndAwait(By.text("Cancel"), Until.not(Until.widgetPresent(DELETE_BUTTON)));
     client.await(Until.widgetPresent(summary));
-    client.clickAndAwait(REMOVE_BUTTON, Until.widgetPresent(DELETE_BUTTON));
-    awaitChatLine(() -> client.click(DELETE_BUTTON), "Saved interaction");
-    client.await(
-        Until.not(Until.widgetPresent(DELETE_BUTTON)), Until.not(Until.widgetPresent(summary)));
-    closeEditor();
+    deleteActionInDraft(summary);
+    client.clickAndAwait(By.text("Cancel"), Until.widgetPresent(EDIT_ACTIONS_BUTTON));
 
+    openActionEditor();
+    client.await(Until.widgetPresent(summary));
+    deleteActionInDraft(summary);
+    saveInteraction();
+    closeEditor();
     openInteractionEditor();
     openActionEditor();
     client.assertState(Until.not(Until.widgetPresent(summary)));
+  }
+
+  private static void deleteActionInDraft(By summary) {
+    client.clickAndAwait(REMOVE_BUTTON, Until.widgetPresent(DELETE_BUTTON));
+    client.clickAndAwait(
+        DELETE_BUTTON,
+        Until.not(Until.widgetPresent(DELETE_BUTTON)),
+        Until.not(Until.widgetPresent(summary)));
+  }
+
+  @Test
+  @DisplayName("Escape, the breadcrumb and editing another action ask before a draft is dropped")
+  void leavingWithADraftAsksFirst() {
+    placeTargetBlock(TARGET_BLOCK);
+    addActionToTarget("Send Message", "Saved text", null, "Send Message: Saved text");
+    openInteractionEditor();
+    openActionEditor();
+    client.type(textField(0), "Draft text", true);
+
+    client.clickAndAwait(EDIT_BUTTON, Until.widgetPresent(DISCARD_BUTTON));
+    client.clickAndAwait(By.text("Cancel"), Until.not(Until.widgetPresent(DISCARD_BUTTON)));
+    assertEquals("Draft text", client.widget(textField(0)).string("value"));
+    client.pressKey("escape");
+    client.await(Until.widgetPresent(DISCARD_BUTTON));
+    client.saveScreenshot("discard_confirmation");
+    client.assertLayoutClean();
+    client.pressKey("escape");
+    client.await(Until.not(Until.widgetPresent(DISCARD_BUTTON)));
+    assertEquals("Draft text", client.widget(textField(0)).string("value"));
+
+    client.clickAndAwait(HOME_BUTTON, Until.widgetPresent(DISCARD_BUTTON));
+    client.clickAndAwait(DISCARD_BUTTON, Until.widgetPresent(MAIN_MENU_SUBTITLE));
+    client.pressKey("escape");
+    client.await(Until.noScreen());
   }
 
   @Test
@@ -255,6 +312,28 @@ class ActionEditorClientTest extends EditorClientTestBase {
         By.text("⚠ 1 issues"), Until.widgetPresent(By.text("Action errors (most recent first)")));
     client.saveScreenshot("action_issues");
     client.clickAndAwait(By.text("Close"), Until.widgetPresent(SAVE_BUTTON));
+  }
+
+  @Test
+  @DisplayName("A dropdown near the bottom of a small screen opens upwards")
+  void dropdownOpensUpwardsWithoutRoomBelow() {
+    placeTargetBlock(TARGET_BLOCK);
+    client.renderSettings(Parameters.of().with("guiScale", 3));
+    try {
+      openInteractionEditor();
+      openActionEditor();
+      scrollTo(ADD_BUTTON);
+      double selectBoxTop = GuiBounds.from(client.widget(NO_CONDITION).get("bounds")).y();
+      By lastVisibleOption = By.text("Quest active");
+      client.clickAndAwait(NO_CONDITION, Until.widgetPresent(lastVisibleOption));
+      client.saveScreenshot("condition_dropdown");
+      client.assertLayoutClean();
+      GuiBounds optionBounds = GuiBounds.from(client.widget(lastVisibleOption).get("bounds"));
+      assertTrue(optionBounds.y() + optionBounds.height() <= selectBoxTop, optionBounds::toString);
+      client.clickAndAwait(lastVisibleOption, Until.widgetPresent(HOME_BUTTON));
+    } finally {
+      client.renderSettings(Parameters.of().with("guiScale", 2));
+    }
   }
 
   @ParameterizedTest(name = "GUI scale {0}")

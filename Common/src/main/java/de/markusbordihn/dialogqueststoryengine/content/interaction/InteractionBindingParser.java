@@ -27,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.content.Interact
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
 import java.util.List;
 import java.util.Map;
@@ -56,11 +57,24 @@ final class InteractionBindingParser {
 
   static InteractionBinding parseBinding(
       JsonObject jsonObject, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    if (!jsonObject.has(FIELD_BINDING) || !jsonObject.get(FIELD_BINDING).isJsonObject()) {
+    if (!jsonObject.has(FIELD_BINDING)) {
       return InteractionBinding.UnboundBinding.INSTANCE;
     }
 
-    JsonObject bindingJson = jsonObject.getAsJsonObject(FIELD_BINDING);
+    Optional<JsonObject> binding =
+        OptionalFieldReader.object(
+            jsonObject,
+            FIELD_BINDING,
+            FIELD_BINDING,
+            ContentType.INTERACTION,
+            id,
+            filePath,
+            issues);
+    if (binding.isEmpty()) {
+      return null;
+    }
+
+    JsonObject bindingJson = binding.get();
 
     if (!bindingJson.has(FIELD_BINDING_KIND)
         || !bindingJson.get(FIELD_BINDING_KIND).isJsonPrimitive()) {

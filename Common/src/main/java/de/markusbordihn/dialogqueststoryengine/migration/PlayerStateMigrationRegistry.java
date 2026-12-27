@@ -28,16 +28,16 @@ public final class PlayerStateMigrationRegistry {
 
   public static final PlayerStateMigrationRegistry INSTANCE = new PlayerStateMigrationRegistry();
 
-  private final List<DataMigration> migrations = new ArrayList<>();
+  private final List<PlayerStateMigration> migrations = new ArrayList<>();
 
   private PlayerStateMigrationRegistry() {}
 
-  public void register(DataMigration migration) {
+  public void register(PlayerStateMigration migration) {
     this.migrations.add(migration);
-    this.migrations.sort(Comparator.comparingInt(DataMigration::sourceSchema));
+    this.migrations.sort(Comparator.comparingInt(PlayerStateMigration::sourceSchema));
   }
 
-  public List<DataMigration> getMigrations() {
+  public List<PlayerStateMigration> getMigrations() {
     return Collections.unmodifiableList(this.migrations);
   }
 }

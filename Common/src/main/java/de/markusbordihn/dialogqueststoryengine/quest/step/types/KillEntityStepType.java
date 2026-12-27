@@ -25,11 +25,14 @@ import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepContext;
 import de.markusbordihn.dialogqueststoryengine.registry.QuestStepHandler;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
@@ -78,17 +81,24 @@ public final class KillEntityStepType implements QuestStepHandler {
   }
 
   @Override
+  public Set<QuestStepTrigger> triggers(RawQuestStep step) {
+    return entityTypeId(step).map(QuestStepTrigger::entityKilled).map(Set::of).orElse(Set.of());
+  }
+
+  @Override
   public void onEntityKilled(QuestStepContext context, LivingEntity killed) {
-    JsonObject jsonObject = context.step().typeSpecificJson();
+    entityTypeId(context.step())
+        .filter(BuiltInRegistries.ENTITY_TYPE.getKey(killed.getType())::equals)
+        .ifPresent(entityTypeId -> context.progress(1));
+  }
+
+  private static Optional<ResourceLocation> entityTypeId(RawQuestStep step) {
+    JsonObject jsonObject = step.typeSpecificJson();
     if (!jsonObject.has(FIELD_ENTITY) || !jsonObject.get(FIELD_ENTITY).isJsonPrimitive()) {
-      return;
+      return Optional.empty();
     }
 
-    ResourceLocation targetTypeId =
-        ResourceLocation.tryParse(jsonObject.get(FIELD_ENTITY).getAsString());
-    if (targetTypeId != null
-        && targetTypeId.equals(BuiltInRegistries.ENTITY_TYPE.getKey(killed.getType()))) {
-      context.progress(1);
-    }
+    return Optional.ofNullable(
+        ResourceLocation.tryParse(jsonObject.get(FIELD_ENTITY).getAsString()));
   }
 }

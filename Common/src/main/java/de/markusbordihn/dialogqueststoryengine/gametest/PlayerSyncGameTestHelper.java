@@ -30,6 +30,7 @@ import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.MarkerSavedData;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.debug.ExecutionTraceService;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.GroupOperator;
@@ -41,6 +42,7 @@ import de.markusbordihn.dialogqueststoryengine.network.message.EditorContentMess
 import de.markusbordihn.dialogqueststoryengine.network.message.marker.MarkerSyncPacket;
 import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
 import de.markusbordihn.dialogqueststoryengine.server.PlayerLifecycle;
+import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.List;
 import java.util.Optional;
@@ -79,6 +81,23 @@ public class PlayerSyncGameTestHelper {
         PlayerStateService.getFact(player.getUUID(), FactScope.PLAYER, RELOG_FACT));
   }
 
+  public static void traceIsClearedOnLogout(GameTestHelper helper) {
+    ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    PlayerLifecycle.handleJoin(player);
+    SessionManager.openDialogSession(
+        player, new ResourceLocation("dqse_test", "guide"), Optional.empty());
+    GameTestHelpers.assertTrue(
+        helper,
+        "Dialog is traced",
+        !ExecutionTraceService.entries(player.getUUID()).isEmpty());
+
+    PlayerLifecycle.handleLeave(player);
+    GameTestHelpers.assertTrue(
+        helper,
+        "Trace is cleared on logout",
+        ExecutionTraceService.entries(player.getUUID()).isEmpty());
+  }
+
   public static void blockMarkersFollowThePlayer(GameTestHelper helper) {
     ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
     PlayerLifecycle.handleJoin(player);
@@ -98,15 +117,12 @@ public class PlayerSyncGameTestHelper {
       GameTestHelpers.assertTrue(helper, "Far marker is not sent", !initialIds.contains(farId));
 
       network.clear();
-      MarkerSync.markDirty(player.getUUID());
-      MarkerSync.handleServerTick(player.server);
-      network.clear();
-      MarkerSync.handleServerTick(player.server);
+      MarkerSync.sendChanges(player);
       GameTestHelpers.assertTrue(
           helper, "Nothing is sent without a change", !network.has(MarkerSyncPacket.class));
 
       player.setPos(farPosition.getX(), farPosition.getY(), farPosition.getZ());
-      MarkerSync.handleServerTick(player.server);
+      MarkerSync.sendChanges(player);
       MarkerSyncPacket delta = network.last(MarkerSyncPacket.class);
       GameTestHelpers.assertTrue(
           helper, "Far marker is added after moving", markerIds(delta).contains(farId));
@@ -147,9 +163,9 @@ public class PlayerSyncGameTestHelper {
       player.setPos(position.getX(), position.getY(), position.getZ());
       level.setDayTime(NOON);
       level.setRainLevel(0);
-      MarkerSync.handleServerTick(player.server);
+      MarkerSync.sendChanges(player);
       network.clear();
-      MarkerSync.handleServerTick(player.server);
+      MarkerSync.sendChanges(player);
       GameTestHelpers.assertTrue(
           helper, "Nothing is sent while the world stays", !network.has(MarkerSyncPacket.class));
 
@@ -161,7 +177,7 @@ public class PlayerSyncGameTestHelper {
       assertMarkersAdded(helper, player, network, levelId);
 
       level.setDayTime(NOON);
-      MarkerSync.handleServerTick(player.server);
+      MarkerSync.sendChanges(player);
       GameTestHelpers.assertEquals(
           helper,
           "Only the night marker is removed at noon",
@@ -184,7 +200,7 @@ public class PlayerSyncGameTestHelper {
       CapturingNetworkTestHandler network,
       ResourceLocation markerId) {
     network.clear();
-    MarkerSync.handleServerTick(player.server);
+    MarkerSync.sendChanges(player);
     GameTestHelpers.assertEquals(
         helper,
         "Only the marker of the changed condition is sent",

@@ -19,10 +19,28 @@
 
 package de.markusbordihn.dialogqueststoryengine.logic.condition;
 
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
+import java.util.Set;
+
 @FunctionalInterface
 public interface Condition {
 
-  Condition NEVER = conditionContext -> false;
+  Condition NEVER =
+      new Condition() {
+        @Override
+        public boolean evaluate(ConditionContext conditionContext) {
+          return false;
+        }
+
+        @Override
+        public Set<StateDependency> dependencies() {
+          return Set.of();
+        }
+      };
 
   boolean evaluate(ConditionContext conditionContext);
+
+  default Set<StateDependency> dependencies() {
+    return Set.of(StateDependency.ANY_CHANGE);
+  }
 }

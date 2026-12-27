@@ -35,7 +35,8 @@ class InteractionClientTest extends ClientTestBase {
 
   private static final Pattern JOIN_WELCOME_LINE =
       Pattern.compile("\\[CHAT\\] Welcome .+! Test content is active\\.");
-  private static final String JOIN_ONCE_FACT = "dqse.interaction_once.dqse_test.join_welcome";
+  private static final String JOIN_ONCE_FACT =
+      "dqse.internal.interaction_once.dqse_test.join_welcome";
   private static final float LOOK_UP = -90.0f;
   private static final float LOOK_DOWN = 90.0f;
   private static final long TITLE_FADE_IN_TICKS = 15;

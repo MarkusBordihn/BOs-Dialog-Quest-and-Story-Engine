@@ -49,6 +49,12 @@ public class WandActionGameTest {
   }
 
   @GameTest(template = "gametest.3x3x3")
+  public void testMissingContentIsReported(GameTestHelper helper) {
+    WandActionGameTestHelper.testMissingContentIsReported(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
   public void testGiveActions(GameTestHelper helper) {
     WandActionGameTestHelper.testGiveActions(helper);
     helper.succeed();

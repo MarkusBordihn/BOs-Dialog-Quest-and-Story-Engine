@@ -19,155 +19,123 @@
 
 package de.markusbordihn.dialogqueststoryengine.content;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentParser;
+import de.markusbordihn.dialogqueststoryengine.content.field.CheckedContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentParser;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentParser;
 import de.markusbordihn.dialogqueststoryengine.core.ModBootstrap;
-import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.story.entry.StoryEntryParser;
 import de.markusbordihn.dialogqueststoryengine.theme.ThemeParser;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
-import java.util.function.BiFunction;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
 
 class BundledExampleLoadTest {
+
+  private static final Pattern CONTENT_FILE =
+      Pattern.compile(
+          "(?:data|assets)/(dqse_example|dqse_test|dialog_quest_and_story_engine)"
+              + "/dqse/(\\w+)/(.+)\\.json");
+  private static final Map<String, ShippedContent> CONTENT_BY_DIRECTORY =
+      Map.of(
+          "dialogs", new ShippedContent(ContentType.DIALOG, DialogContentParser::parse),
+          "interactions",
+              new ShippedContent(ContentType.INTERACTION, InteractionContentParser::parse),
+          "interactive_story",
+              new ShippedContent(
+                  ContentType.INTERACTIVE_STORY, InteractiveStoryContentParser::parse),
+          "markers", new ShippedContent(ContentType.MARKER, MarkerContentParser::parse),
+          "quests", new ShippedContent(ContentType.QUEST, QuestContentParser::parse),
+          "story_entries", new ShippedContent(ContentType.STORY_ENTRY, StoryEntryParser::parse),
+          "themes", new ShippedContent(ContentType.THEME, ThemeParser::parse));
 
   @BeforeAll
   static void registerBuiltins() {
     ModBootstrap.initialize();
   }
 
-  private static JsonObject load(String classpathPath) {
-    try (InputStream stream =
-        BundledExampleLoadTest.class.getClassLoader().getResourceAsStream(classpathPath)) {
-      Objects.requireNonNull(stream, "Missing bundled example: " + classpathPath);
-      return new Gson()
-          .fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), JsonObject.class);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+  @TestFactory
+  Stream<DynamicTest> everyShippedFileLoadsWithoutIssues() throws IOException, URISyntaxException {
+    List<Path> files = new ArrayList<>();
+    for (String root : List.of("data", "assets")) {
+      ClassLoader classLoader = BundledExampleLoadTest.class.getClassLoader();
+      for (URL url : Collections.list(classLoader.getResources(root))) {
+        if (url.getProtocol().equals("file")) {
+          try (Stream<Path> paths = Files.walk(Path.of(url.toURI()))) {
+            paths.filter(Files::isRegularFile).forEach(files::add);
+          }
+        }
+      }
     }
+
+    List<DynamicTest> tests = files.stream().flatMap(BundledExampleLoadTest::loadTest).toList();
+    assertTrue(tests.size() > CONTENT_BY_DIRECTORY.size());
+    return tests.stream();
   }
 
-  private static void assertLoadsWithoutIssues(
-      String classpathPath, BiFunction<ResourceLocation, JsonObject, ParseResult<?>> parser) {
-    ResourceLocation id = new ResourceLocation("dqse_example", "bundled");
-    ParseResult<?> result = parser.apply(id, load(classpathPath));
-    List<ContentIssue> issues = result.issues();
-    assertTrue(result.isSuccess(), () -> classpathPath + " failed to parse: " + issues);
-    assertTrue(issues.isEmpty(), () -> classpathPath + " produced issues: " + issues);
-  }
-
-  @Test
-  void bundledDialogsLoadWithoutIssues() {
-    for (String name : List.of("hello", "gatekeeper", "merchant")) {
-      assertLoadsWithoutIssues(
-          "data/dqse_example/dqse/dialogs/" + name + ".json",
-          (id, json) -> DialogContentParser.parse(id, name + ".json", json));
+  private static Stream<DynamicTest> loadTest(Path file) {
+    String filePath = file.toString().replace('\\', '/');
+    Matcher matcher = CONTENT_FILE.matcher(filePath);
+    if (!matcher.find()) {
+      return Stream.empty();
     }
+
+    ShippedContent content = CONTENT_BY_DIRECTORY.get(matcher.group(2));
+    ResourceLocation id = new ResourceLocation(matcher.group(1), matcher.group(3));
+    return Stream.of(
+        DynamicTest.dynamicTest(
+            matcher.group(),
+            () -> {
+              JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+              ParseResult<?> result = content.parse(id, filePath, json);
+              assertTrue(result.isSuccess(), () -> "Failed to parse: " + result.issues());
+              assertTrue(result.issues().isEmpty(), () -> "Issues: " + result.issues());
+              assertEquals(
+                  List.of(), JsonSchemaCheck.of(content.contentType()).violations(json));
+            }));
   }
 
-  @Test
-  void bundledQuestsLoadWithoutIssues() {
-    for (String name : List.of("first_quest", "hunt_quest", "explorer_quest")) {
-      assertLoadsWithoutIssues(
-          "data/dqse_example/dqse/quests/" + name + ".json",
-          (id, json) -> QuestContentParser.parse(id, name + ".json", json));
+  @FunctionalInterface
+  private interface ContentParser {
+
+    ParseResult<?> parse(ResourceLocation id, String filePath, JsonObject json);
+  }
+
+  private record ShippedContent(ContentType contentType, ContentParser parser) {
+
+    ParseResult<?> parse(ResourceLocation id, String filePath, JsonObject json) {
+      return CheckedContentParser.parse(
+          this.contentType,
+          id,
+          filePath,
+          json,
+          checkedJson -> widen(this.parser.parse(id, filePath, checkedJson)));
     }
-  }
 
-  @Test
-  void bundledMarkersLoadWithoutIssues() {
-    assertLoadsWithoutIssues(
-        "data/dqse_example/dqse/markers/oak_log_delivery_marker.json",
-        (id, json) -> MarkerContentParser.parse(id, "oak_log_delivery_marker.json", json));
-  }
-
-  @Test
-  void bundledTestNamespaceInteractionsLoadWithoutIssues() {
-    for (String name :
-        List.of(
-            "join_welcome",
-            "area_banner",
-            "compass_message",
-            "paper_dialog",
-            "book_courier",
-            "entity_dialog",
-            "entity_message",
-            "stone_bricks_message")) {
-      assertLoadsWithoutIssues(
-          "data/dqse_test/dqse/interactions/" + name + ".json",
-          (id, json) -> InteractionContentParser.parse(id, name + ".json", json));
-    }
-  }
-
-  @Test
-  void bundledTestNamespaceDialogQuestAndMarkerLoadWithoutIssues() {
-    for (String name : List.of("guide", "courier", "memory", "object_conditions", "styles")) {
-      assertLoadsWithoutIssues(
-          "data/dqse_test/dqse/dialogs/" + name + ".json",
-          (id, json) -> DialogContentParser.parse(id, name + ".json", json));
-    }
-    for (String name :
-        List.of("delivery_quest", "chain_intro", "chain_finale", "kill_quest", "overview_quest")) {
-      assertLoadsWithoutIssues(
-          "data/dqse_test/dqse/quests/" + name + ".json",
-          (id, json) -> QuestContentParser.parse(id, name + ".json", json));
-    }
-    assertLoadsWithoutIssues(
-        "data/dqse_test/dqse/markers/spawn_beacon_marker.json",
-        (id, json) -> MarkerContentParser.parse(id, "spawn_beacon_marker.json", json));
-  }
-
-  @Test
-  void bundledInteractionsLoadWithoutIssues() {
-    for (String name : List.of("entity_bound_dialog", "open_hello_dialog")) {
-      assertLoadsWithoutIssues(
-          "data/dqse_example/dqse/interactions/" + name + ".json",
-          (id, json) -> InteractionContentParser.parse(id, name + ".json", json));
-    }
-  }
-
-  @Test
-  void bundledInteractiveStoryLoadsWithoutIssues() {
-    assertLoadsWithoutIssues(
-        "data/dqse_example/dqse/interactive_story/village_intro.json",
-        (id, json) -> InteractiveStoryContentParser.parse(id, "village_intro.json", json));
-    assertLoadsWithoutIssues(
-        "data/dqse_test/dqse/interactive_story/guide_story.json",
-        (id, json) -> InteractiveStoryContentParser.parse(id, "guide_story.json", json));
-  }
-
-  @Test
-  void bundledStoryEntriesLoadWithoutIssues() {
-    assertLoadsWithoutIssues(
-        "assets/dqse_example/dqse/story_entries/builtin_intro.json",
-        (id, json) -> StoryEntryParser.parse(id, "builtin_intro.json", json));
-  }
-
-  @Test
-  void bundledThemesLoadWithoutIssues() {
-    assertLoadsWithoutIssues(
-        "assets/dqse_example/dqse/themes/builtin_holopad.json",
-        (id, json) -> ThemeParser.parse(id, "builtin_holopad.json", json));
-    for (String name : List.of("dialog/standard", "dialog/letterbox", "default_holopad")) {
-      assertLoadsWithoutIssues(
-          "assets/dialog_quest_and_story_engine/dqse/themes/" + name + ".json",
-          (id, json) -> ThemeParser.parse(id, name + ".json", json));
+    private static ParseResult<Object> widen(ParseResult<?> result) {
+      return new ParseResult<>(result.value().map(value -> (Object) value), result.issues());
     }
   }
 }

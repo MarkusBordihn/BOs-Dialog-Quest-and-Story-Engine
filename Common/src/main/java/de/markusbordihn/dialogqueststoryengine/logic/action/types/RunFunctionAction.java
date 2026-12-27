@@ -67,7 +67,9 @@ public record RunFunctionAction(ResourceLocation function, int permissionLevel) 
       return Action.NOOP;
     }
 
-    return new RunFunctionAction(functionId, SecurityConfig.parsePermissionLevel(jsonObject));
+    return CommandPermissionLevel.parse(jsonObject, contentType, contentId, filePath, issues)
+        .<Action>map(level -> new RunFunctionAction(functionId, level))
+        .orElse(Action.NOOP);
   }
 
   @Override

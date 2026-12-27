@@ -19,9 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.editor;
 
-import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ClientActionDiagnostics;
-import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Checkbox;
@@ -44,19 +42,17 @@ import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.SaveInteractionMessage;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public class ActionEditorScreen extends BaseScreen {
-
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final int ROW_HEIGHT = 22;
 
   private final InteractionEntry entry;
+  private final Optional<InteractionEventType> savedEventType;
   private final ActionDataSet editableActionDataSet;
   private final Consumer<InteractionEntry> onSaveCallback;
   private final EditorFieldPanel actionFieldPanel;
@@ -65,35 +61,35 @@ public class ActionEditorScreen extends BaseScreen {
   private CompoundTag originalActionDataTag;
   private ActionType selectedActionType = ActionType.OPEN_STORY;
   private ActionDataEntry editingAction;
+  private ActionDataEntry unchangedDraft;
   private boolean cancelDefaultAction;
   private boolean originalCancelDefaultAction;
   private TextButton addActionButton;
+  private TextButton clearDraftButton;
   private TextButton saveButton;
   private TextButton cancelButton;
 
   public ActionEditorScreen(
       InteractionEntry entry,
+      Optional<InteractionEventType> savedEventType,
       List<BreadcrumbBar.Segment> ancestors,
       Consumer<InteractionEntry> onSaveCallback) {
     this.entry = entry;
+    this.savedEventType = savedEventType;
     this.editableActionDataSet = entry.actionDataSet().copy();
     this.originalActionDataTag = entry.actionDataSet().save();
     this.cancelDefaultAction = entry.cancelDefaultAction();
     this.originalCancelDefaultAction = entry.cancelDefaultAction();
     this.onSaveCallback = onSaveCallback;
     this.actionFieldPanel =
-        new EditorFieldPanel(this, 46, "action.default.hint", this::updateButtonStates);
+        new EditorFieldPanel(this, 46, this::updateButtonStates);
+    this.actionFieldPanel.setHint("action.default.hint");
     this.conditionPanel = new ConditionEditorPanel(this, this::updateButtonStates);
     this.priorityInput = new TextInput(86, 0, 50, 14, value -> this.updateButtonStates());
     this.priorityInput.setSuggestion("0");
     this.priorityInput.setMaxLength(6);
     this.clearCurrentActionDraft();
     this.setBreadcrumb(ancestors, "Actions");
-    this.setScreenType(ScreenType.ACTIONS);
-  }
-
-  public ActionEditorScreen(InteractionEntry entry, List<BreadcrumbBar.Segment> ancestors) {
-    this(entry, ancestors, null);
   }
 
   @Override
@@ -150,7 +146,12 @@ public class ActionEditorScreen extends BaseScreen {
       this.addLabel(ActionSummary.describe(action), row);
       this.addWidget(
           new TextButton(
-              innerWidth - 104, row, 52, 16, "button.edit", button -> this.editAction(action)));
+              innerWidth - 104,
+              row,
+              52,
+              16,
+              "button.edit",
+              button -> this.requestEditAction(action)));
       this.addWidget(
           new TextButton(
               innerWidth - 50,
@@ -178,6 +179,7 @@ public class ActionEditorScreen extends BaseScreen {
                 .toList(),
             actionType -> {
               this.editingAction = null;
+              this.unchangedDraft = null;
               this.showActionFields(actionType, null);
               this.refreshWidgets();
             },
@@ -207,15 +209,29 @@ public class ActionEditorScreen extends BaseScreen {
     row += ConditionEditorPanel.HEIGHT + 4;
 
     int buttonWidth = 60;
+    int buttonSpacing = 8;
+    int buttonStartX = (innerWidth - (buttonWidth * 2 + buttonSpacing)) / 2;
     this.addActionButton =
         new TextButton(
-            (innerWidth - buttonWidth) / 2,
+            buttonStartX,
             row,
             buttonWidth,
             16,
             this.editingAction != null ? "button.update" : "button.add",
-            button -> this.addCurrentAction());
+            button -> this.commitDraft());
     this.addWidget(this.addActionButton);
+    this.clearDraftButton =
+        new TextButton(
+            buttonStartX + buttonWidth + buttonSpacing,
+            row,
+            buttonWidth,
+            16,
+            "button.clear",
+            button -> {
+              this.clearCurrentActionDraft();
+              this.refreshWidgets();
+            });
+    this.addWidget(this.clearDraftButton);
     return row + 24;
   }
 
@@ -268,11 +284,21 @@ public class ActionEditorScreen extends BaseScreen {
         new Label(0, row + 4, label, 0, ScaledText.SCALE_SMALL, Label.Alignment.LEFT));
   }
 
+  private void requestEditAction(ActionDataEntry action) {
+    if (this.hasDraft()) {
+      this.confirmDiscard("confirm.discard_draft.message", () -> this.editAction(action));
+      return;
+    }
+
+    this.editAction(action);
+  }
+
   private void editAction(ActionDataEntry action) {
     this.editingAction = action;
     this.showActionFields(action.type(), action);
     this.priorityInput.setValue(String.valueOf(action.priority()));
     this.conditionPanel.load(action.condition());
+    this.unchangedDraft = this.createDraftAction();
     this.refreshWidgets();
   }
 
@@ -291,10 +317,9 @@ public class ActionEditorScreen extends BaseScreen {
         action != null ? spec.read2().apply(action) : "");
   }
 
-  private void addCurrentAction() {
-    ActionDataEntry action = this.createCurrentAction(true);
+  private void commitDraft() {
+    ActionDataEntry action = this.createDraftAction();
     if (action == null) {
-      this.updateButtonStates();
       return;
     }
 
@@ -307,18 +332,17 @@ public class ActionEditorScreen extends BaseScreen {
     this.refreshWidgets();
   }
 
-  private ActionDataEntry createCurrentAction(boolean logInvalid) {
-    String firstValue = this.actionFieldPanel.firstValue();
+  private ActionDataEntry buildAction() {
     ActionEditorSpecs.Spec spec = ActionEditorSpecs.get(this.selectedActionType);
-    ActionDataEntry action =
-        spec != null ? spec.build().apply(firstValue, this.actionFieldPanel.secondValue()) : null;
-    if (action == null) {
-      if (logInvalid && !firstValue.isEmpty()) {
-        log.warn(
-            "{} ActionEditorScreen: invalid input for action {}",
-            Constants.LOG_PREFIX,
-            this.selectedActionType);
-      }
+    return spec != null
+        ? spec.build()
+            .apply(this.actionFieldPanel.firstValue(), this.actionFieldPanel.secondValue())
+        : null;
+  }
+
+  private ActionDataEntry createDraftAction() {
+    ActionDataEntry action = this.buildAction();
+    if (action == null || this.conditionPanel.isIncomplete()) {
       return null;
     }
 
@@ -332,11 +356,9 @@ public class ActionEditorScreen extends BaseScreen {
   }
 
   private void saveAndClose() {
-    if (!this.hasUnsavedChanges()) {
-      return;
+    if (this.hasDraft()) {
+      this.commitDraft();
     }
-
-    this.commitPendingCurrentAction();
     this.persistInteraction();
     this.closeScreen();
   }
@@ -349,10 +371,8 @@ public class ActionEditorScreen extends BaseScreen {
             this.editableActionDataSet,
             this.cancelDefaultAction);
     NetworkHandlerManager.sendToServer(
-        new SaveInteractionMessage(this.entry.eventType(), updatedEntry));
-    if (this.onSaveCallback != null) {
-      this.onSaveCallback.accept(updatedEntry);
-    }
+        new SaveInteractionMessage(this.savedEventType, updatedEntry));
+    this.onSaveCallback.accept(updatedEntry);
     this.originalActionDataTag = this.editableActionDataSet.save();
     this.originalCancelDefaultAction = this.cancelDefaultAction;
   }
@@ -382,7 +402,6 @@ public class ActionEditorScreen extends BaseScreen {
               if (this.editingAction != null && this.editingAction.id().equals(action.id())) {
                 this.clearCurrentActionDraft();
               }
-              this.persistInteraction();
               this.closeModal();
               this.refreshWidgets();
             },
@@ -390,24 +409,10 @@ public class ActionEditorScreen extends BaseScreen {
     this.openModal(modal);
   }
 
-  private void commitPendingCurrentAction() {
-    ActionDataEntry action = this.createCurrentAction(false);
-    if (action == null
-        || (this.editingAction != null && this.actionsEqual(action, this.editingAction))) {
-      return;
-    }
-
-    if (this.editingAction != null) {
-      this.editableActionDataSet.replace(action);
-    } else {
-      this.editableActionDataSet.add(action);
-    }
-    this.clearCurrentActionDraft();
-  }
-
-  private boolean hasUnsavedChanges() {
+  @Override
+  protected boolean hasUnsavedChanges() {
     return this.hasActionDataChanges()
-        || this.hasPendingCurrentActionChange()
+        || this.hasDraft()
         || this.cancelDefaultAction != this.originalCancelDefaultAction;
   }
 
@@ -420,33 +425,46 @@ public class ActionEditorScreen extends BaseScreen {
     return !this.editableActionDataSet.save().equals(this.originalActionDataTag);
   }
 
-  private boolean hasPendingCurrentActionChange() {
-    ActionDataEntry action = this.createCurrentAction(false);
-    if (action == null) {
-      return false;
+  private boolean hasDraft() {
+    if (this.editingAction == null) {
+      return !this.actionFieldPanel.isBlank()
+          || this.conditionPanel.hasCondition()
+          || EditorInput.parseInteger(this.priorityInput.getValue(), 0) != 0;
     }
 
-    return this.editingAction == null || !this.actionsEqual(action, this.editingAction);
+    ActionDataEntry draft = this.createDraftAction();
+    return draft == null || this.unchangedDraft == null
+        ? draft != this.unchangedDraft
+        : !draft.save().equals(this.unchangedDraft.save());
   }
 
-  private boolean actionsEqual(ActionDataEntry first, ActionDataEntry second) {
-    return first != null && second != null && first.save().equals(second.save());
+  private boolean hasRoomForDraft() {
+    return this.editingAction != null
+        || this.editableActionDataSet.entries().size() < ActionDataSet.MAXIMUM_ACTIONS;
   }
 
   private void clearCurrentActionDraft() {
     this.editingAction = null;
+    this.unchangedDraft = null;
     this.showActionFields(this.selectedActionType, null);
     this.conditionPanel.load("");
     this.priorityInput.setValue("0");
   }
 
   private void updateButtonStates() {
+    boolean hasDraft = this.hasDraft();
+    boolean canCommitDraft = this.createDraftAction() != null && this.hasRoomForDraft();
+    this.actionFieldPanel.markIncompleteFields(hasDraft && this.buildAction() == null);
+    this.conditionPanel.markIncompleteFields();
     if (this.addActionButton != null) {
-      this.addActionButton.setActive(this.createCurrentAction(false) != null);
+      this.addActionButton.setActive(canCommitDraft);
+    }
+    if (this.clearDraftButton != null) {
+      this.clearDraftButton.setActive(hasDraft || this.editingAction != null);
     }
     boolean hasUnsavedChanges = this.hasUnsavedChanges();
     if (this.saveButton != null) {
-      this.saveButton.setActive(hasUnsavedChanges);
+      this.saveButton.setActive(hasUnsavedChanges && (!hasDraft || canCommitDraft));
     }
     if (this.cancelButton != null) {
       this.cancelButton.setActive(hasUnsavedChanges);

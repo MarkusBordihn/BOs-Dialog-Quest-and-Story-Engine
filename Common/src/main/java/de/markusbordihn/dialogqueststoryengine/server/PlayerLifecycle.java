@@ -20,9 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.server;
 
 import de.markusbordihn.dialogqueststoryengine.data.session.SessionCloseReason;
+import de.markusbordihn.dialogqueststoryengine.debug.ExecutionTraceService;
 import de.markusbordihn.dialogqueststoryengine.interaction.InteractionEvents;
 import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
 import de.markusbordihn.dialogqueststoryengine.network.C2SRateLimiter;
+import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
+import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEvents;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.state.LoginProgressSync;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStatePersistence;
@@ -39,17 +42,21 @@ public final class PlayerLifecycle {
         PlayerStatePersistence.directory(player.server), player.getUUID());
     LoginProgressSync.send(player);
     MarkerSync.sendInitial(player);
+    QuestService.applyPendingCompletionActions(player);
     InteractionEvents.handlePlayerJoin(player);
   }
 
   public static void handleLeave(ServerPlayer player) {
     UUID playerUuid = player.getUUID();
+    QuestStepEvents.flushItemPickups(playerUuid);
     PlayerStatePersistence.unload(PlayerStatePersistence.directory(player.server), playerUuid);
     SessionManager.invalidatePlayerSessions(playerUuid);
     C2SRateLimiter.clear(playerUuid);
+    QuestStepEvents.forget(playerUuid);
     QuestCatalogSync.forget(playerUuid);
     MarkerSync.forget(playerUuid);
     InteractionEvents.handlePlayerLeave(player);
+    ExecutionTraceService.clear(playerUuid);
   }
 
   public static void handleContextChanged(ServerPlayer player) {

@@ -26,12 +26,16 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
+import de.markusbordihn.dialogqueststoryengine.logic.FactScopeParser;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ComparisonOperator;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public record FactCompareCondition(
@@ -49,7 +53,7 @@ public record FactCompareCondition(
       ResourceLocation id,
       String filePath,
       List<ContentIssue> issues) {
-    FactScope scope = FactConditionFields.parseScope(json, contentType, id, filePath, issues);
+    Optional<FactScope> scope = FactScopeParser.parse(json, contentType, id, filePath, issues);
     String fact = FactConditionFields.parseFact(json, contentType, id, filePath, issues);
     FactValue value = FactConditionFields.parseValue(json, contentType, id, filePath, issues);
 
@@ -73,7 +77,7 @@ public record FactCompareCondition(
       return Condition.NEVER;
     }
 
-    if (scope == null || fact == null || value == null) {
+    if (scope.isEmpty() || fact == null || value == null) {
       return Condition.NEVER;
     }
 
@@ -88,16 +92,21 @@ public record FactCompareCondition(
               Map.of("operator", operator.name(), "value_type", value.type().name())));
     }
 
-    return new FactCompareCondition(scope, fact, operator, value);
+    return new FactCompareCondition(scope.get(), fact, operator, value);
+  }
+
+  @Override
+  public Set<StateDependency> dependencies() {
+    return Set.of(new StateDependency.Fact(this.scope, this.fact));
   }
 
   @Override
   public boolean evaluate(ConditionContext conditionContext) {
     FactValue actual = conditionContext.playerState().getFact(this.scope, this.fact);
-    if (actual == null) {
-      return false;
-    }
+    return actual != null && this.matches(actual);
+  }
 
+  public boolean matches(FactValue actual) {
     OptionalDouble actualNumber = actual.numericValue();
     OptionalDouble expectedNumber = this.value.numericValue();
     if (actualNumber.isPresent() && expectedNumber.isPresent()) {

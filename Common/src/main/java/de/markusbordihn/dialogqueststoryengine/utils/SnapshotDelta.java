@@ -25,6 +25,10 @@ import java.util.Map;
 
 public record SnapshotDelta<K, V>(List<V> changed, List<K> removed) {
 
+  public static <K, V> SnapshotDelta<K, V> empty() {
+    return new SnapshotDelta<>(List.of(), List.of());
+  }
+
   public static <K, V> SnapshotDelta<K, V> between(Map<K, V> previous, Map<K, V> current) {
     List<V> changed = new ArrayList<>();
     current.forEach(

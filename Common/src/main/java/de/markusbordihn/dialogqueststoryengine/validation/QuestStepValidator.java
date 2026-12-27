@@ -48,19 +48,26 @@ public final class QuestStepValidator implements ContentValidator {
         Registries.QUEST_STEPS
             .get(step.type())
             .ifPresentOrElse(
-                handler -> handler.validate(quest.id(), step, FILE_PATH, issues),
-                () ->
-                    issues.add(
-                        ContentIssue.of(
-                            IssueCode.UNKNOWN_STEP_TYPE,
-                            ContentType.QUEST,
-                            quest.id(),
-                            FILE_PATH,
-                            "logic.steps." + step.id() + ".type",
-                            Map.of("type", step.type().toString()))));
+                handler -> {
+                  if (!handler.supported()) {
+                    issues.add(typeIssue(IssueCode.UNSUPPORTED_STEP_TYPE, quest, step));
+                  }
+                  handler.validate(quest.id(), step, FILE_PATH, issues);
+                },
+                () -> issues.add(typeIssue(IssueCode.UNKNOWN_STEP_TYPE, quest, step)));
       }
     }
 
     return issues;
+  }
+
+  private static ContentIssue typeIssue(IssueCode code, QuestDefinition quest, RawQuestStep step) {
+    return ContentIssue.of(
+        code,
+        ContentType.QUEST,
+        quest.id(),
+        FILE_PATH,
+        "logic.steps." + step.id() + ".type",
+        Map.of("type", step.type().toString()));
   }
 }

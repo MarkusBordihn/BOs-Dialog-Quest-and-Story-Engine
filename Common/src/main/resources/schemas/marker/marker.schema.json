@@ -4,7 +4,7 @@
   "title": "Dialog, Quest and Story Engine Marker Definition",
   "type": "object",
   "required": ["schema", "item", "target"],
-  "additionalProperties": false,
+  "additionalProperties": false, "patternProperties": {"^[_$]": {}},
   "properties": {
     "$schema": {"type": "string"},
     "schema": {"type": "integer", "const": 1},
@@ -12,7 +12,7 @@
     "target": {
       "type": "object",
       "required": ["kind"],
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "kind": {"type": "string", "enum": ["entity", "entity_type", "block"]},
         "entity_id": {"type": "string"},
@@ -25,11 +25,11 @@
     },
     "appearance": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "offset": {
           "type": "object",
-          "additionalProperties": false,
+          "additionalProperties": false, "patternProperties": {"^[_$]": {}},
           "properties": {
             "x": {"type": "number"},
             "y": {"type": "number"},
@@ -46,7 +46,7 @@
     },
     "status": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "text": {"type": "string"},
         "text_key": {"type": "string"},
@@ -66,10 +66,95 @@
     },
     "condition": {
       "type": "object",
-      "anyOf": [
-        {"required": ["all"]},
-        {"required": ["any"]},
-        {"required": ["type"]}
+      "oneOf": [
+        {"required": ["all"], "propertyNames": {"pattern": "^([_$].*|all)$"}},
+        {"required": ["any"], "propertyNames": {"pattern": "^([_$].*|any)$"}},
+        {"required": ["type"], "not": {"anyOf": [{"required": ["all"]}, {"required": ["any"]}]}}
+      ],
+      "allOf": [
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fact_equals"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact|value)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fact_exists"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fact_compare"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact|operator|value)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:quest_state"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest|state)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:quest_step_state"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest|step|state)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:story_unlocked"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:story_read"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:has_item"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|item|count)$"},
+            "properties": {"count": {"type": "integer", "minimum": 1}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:permission_level"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|level)$"},
+            "properties": {"level": {"type": "integer", "minimum": 0, "maximum": 4}}
+          }
+        },
+        {
+          "if": {
+            "required": ["type"], "properties": {"type": {"const": "dqse:dialog_node_visited"}}
+          },
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|dialog|node|visited)$"}}
+        },
+        {
+          "if": {
+            "required": ["type"], "properties": {"type": {"const": "dqse:dialog_choice_selected"}}
+          },
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|dialog|node|choice|selected)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:time_of_day"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|time|from|until)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:weather"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|weather)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:advancement"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|advancement|granted)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:xp_level"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|min|max)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:item_in_hand"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|item|hand)$"}}
+        }
       ],
       "properties": {
         "all": {"type": "array", "items": {"$ref": "#/definitions/condition"}},

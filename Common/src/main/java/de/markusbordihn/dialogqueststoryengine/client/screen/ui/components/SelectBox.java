@@ -63,23 +63,14 @@ public class SelectBox<T> extends AbstractButton {
   }
 
   public void setOptions(List<SelectOption<T>> options) {
+    T selectedValue = this.getSelectedValue();
     this.options.clear();
     this.options.addAll(options);
-    if (this.selectedIndex >= this.options.size()) {
-      this.selectedIndex = -1;
-    }
+    this.selectByValue(selectedValue);
   }
 
   public void setSearchable(boolean searchable) {
     this.searchable = searchable;
-  }
-
-  public int getSelectedIndex() {
-    return this.selectedIndex;
-  }
-
-  public void setSelectedIndex(int index) {
-    this.selectedIndex = (index >= 0 && index < this.options.size()) ? index : -1;
   }
 
   public T getSelectedValue() {
@@ -97,6 +88,17 @@ public class SelectBox<T> extends AbstractButton {
     }
 
     this.selectedIndex = -1;
+  }
+
+  static int dropdownTop(int boxTop, int boxHeight, int dropdownHeight, int screenHeight) {
+    int boxBottom = boxTop + boxHeight;
+    if (boxBottom + dropdownHeight <= screenHeight) {
+      return boxBottom;
+    }
+
+    return boxTop >= dropdownHeight
+        ? boxTop - dropdownHeight
+        : Math.max(0, screenHeight - dropdownHeight);
   }
 
   private String displayedLabel() {
@@ -130,7 +132,7 @@ public class SelectBox<T> extends AbstractButton {
       backgroundColor = palette.surfaceContainer();
     }
     fillRoundedRect(graphics, x, y, this.width, this.height, backgroundColor);
-    drawBorderRoundedBevel(graphics, x, y, this.width, this.height, palette.outline());
+    drawBorderRoundedBevel(graphics, x, y, this.width, this.height, this.borderColor(palette));
 
     Font font = Minecraft.getInstance().font;
     String label = this.displayedLabel();
@@ -163,7 +165,11 @@ public class SelectBox<T> extends AbstractButton {
     DropdownPanel<T> dropdown =
         new DropdownPanel<>(
             this.getX(),
-            this.getY() + this.height,
+            dropdownTop(
+                this.getY(),
+                this.height,
+                dropdownHeight,
+                Minecraft.getInstance().getWindow().getGuiScaledHeight()),
             this.width,
             dropdownHeight,
             this.options,

@@ -23,6 +23,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.content.ConditionalCandidateParser;
+import de.markusbordihn.dialogqueststoryengine.content.LocalIdCheck;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
@@ -32,6 +33,7 @@ import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogPresentation;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.UnavailableChoiceMode;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
@@ -220,6 +222,8 @@ public final class DialogContentParser {
     }
 
     String nodePath = FIELD_NODES + "." + nodeId;
+    LocalIdCheck.reportInvalid(
+        nodeId, IssueSeverity.WARNING, nodePath, ContentType.DIALOG, id, filePath, issues);
     List<DialogChoiceDefinition> choices = List.of();
     if (nodeJson.has(FIELD_CHOICES)) {
       if (!nodeJson.get(FIELD_CHOICES).isJsonArray()) {
@@ -340,6 +344,13 @@ public final class DialogContentParser {
           .ifPresent(choices::add);
     }
 
+    LocalIdCheck.reportDuplicates(
+        choices.stream().map(DialogChoiceDefinition::id).toList(),
+        FIELD_NODES + "." + nodeId + "." + FIELD_CHOICES,
+        ContentType.DIALOG,
+        id,
+        filePath,
+        issues);
     return choices;
   }
 
@@ -364,18 +375,33 @@ public final class DialogContentParser {
         ConditionParser.parseConditionsField(
             choiceJson, FIELD_CONDITIONS, ContentType.DIALOG, id, filePath, issues);
 
-    ActionList actions =
-        choiceJson.has(FIELD_ACTIONS) && choiceJson.get(FIELD_ACTIONS).isJsonArray()
-            ? ActionParser.parseList(
-                choiceJson.getAsJsonArray(FIELD_ACTIONS), ContentType.DIALOG, id, filePath, issues)
-            : ActionList.EMPTY;
-
-    Optional<String> next =
-        choiceJson.has(FIELD_NEXT) && choiceJson.get(FIELD_NEXT).isJsonPrimitive()
-            ? Optional.of(choiceJson.get(FIELD_NEXT).getAsString())
-            : Optional.empty();
-
     String choicePath = FIELD_NODES + "." + nodeId + ".choices[" + index + "]";
+    LocalIdCheck.reportInvalid(
+        choiceId.get(),
+        IssueSeverity.WARNING,
+        choicePath + ".id",
+        ContentType.DIALOG,
+        id,
+        filePath,
+        issues);
+    ActionList actions =
+        ActionParser.parseActionsField(
+            choiceJson,
+            FIELD_ACTIONS,
+            choicePath + "." + FIELD_ACTIONS,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
+    Optional<String> next =
+        OptionalFieldReader.string(
+            choiceJson,
+            FIELD_NEXT,
+            choicePath + "." + FIELD_NEXT,
+            ContentType.DIALOG,
+            id,
+            filePath,
+            issues);
     boolean close =
         OptionalFieldReader.booleanValue(
             choiceJson,

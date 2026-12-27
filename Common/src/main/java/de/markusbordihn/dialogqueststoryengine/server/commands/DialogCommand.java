@@ -20,8 +20,12 @@
 package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
+import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.server.commands.suggestion.ContentIdSuggestions;
+import de.markusbordihn.dialogqueststoryengine.session.DialogMemory;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.Collection;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
@@ -39,6 +43,19 @@ public class DialogCommand extends Command {
     return Commands.literal("dialog")
         .requires(source -> source.hasPermission(PERMISSION_LEVEL))
         .then(
+            Commands.literal("reset")
+                .executes(
+                    context ->
+                        executeReset(
+                            context.getSource(), context.getSource().getPlayerOrException()))
+                .then(
+                    Commands.argument("target", EntityArgument.player())
+                        .executes(
+                            context ->
+                                executeReset(
+                                    context.getSource(),
+                                    EntityArgument.getPlayer(context, "target")))))
+        .then(
             Commands.literal("open")
                 .then(
                     Commands.argument("id", ResourceLocationArgument.id())
@@ -48,12 +65,16 @@ public class DialogCommand extends Command {
                               ResourceLocation dialogId =
                                   ResourceLocationArgument.getId(context, "id");
                               ServerPlayer player = context.getSource().getPlayerOrException();
+                              if (reportUnknownDialog(context.getSource(), dialogId)) {
+                                return 0;
+                              }
+
                               if (SessionManager.openDialogSession(
                                       player, dialogId, Optional.empty())
                                   == null) {
                                 sendFailureMessage(
                                     context.getSource(),
-                                    "Dialog not found or not available: " + dialogId);
+                                    "Dialog not available: " + dialogId);
                                 return 0;
                               }
 
@@ -69,8 +90,11 @@ public class DialogCommand extends Command {
                                           ResourceLocationArgument.getId(context, "id");
                                       Collection<ServerPlayer> targets =
                                           EntityArgument.getPlayers(context, "targets");
-                                      int successCount = 0;
+                                      if (reportUnknownDialog(context.getSource(), dialogId)) {
+                                        return 0;
+                                      }
 
+                                      int successCount = 0;
                                       for (ServerPlayer target : targets) {
                                         if (SessionManager.openDialogSession(
                                                 target, dialogId, Optional.empty())
@@ -82,7 +106,7 @@ public class DialogCommand extends Command {
                                       if (successCount == 0) {
                                         sendFailureMessage(
                                             context.getSource(),
-                                            "Dialog not found, not available or no valid targets: "
+                                            "Dialog not available or no valid targets: "
                                                 + dialogId);
                                         return 0;
                                       }
@@ -96,5 +120,33 @@ public class DialogCommand extends Command {
                                               + " player(s)");
                                       return successCount;
                                     }))));
+  }
+
+  private static int executeReset(CommandSourceStack source, ServerPlayer target) {
+    Optional<PlayerState> playerState = PlayerStateService.get(target.getUUID());
+    if (playerState.isEmpty()) {
+      sendFailureMessage(source, "dialog reset: player state is not loaded.");
+      return 0;
+    }
+
+    int removedFacts = DialogMemory.clear(playerState.get());
+    sendSuccessMessage(
+        source,
+        "dialog reset: removed "
+            + removedFacts
+            + " visited node(s) and once choice(s) of "
+            + target.getGameProfile().getName()
+            + ".");
+    return 1;
+  }
+
+  private static boolean reportUnknownDialog(
+      CommandSourceStack source, ResourceLocation dialogId) {
+    if (DialogContentRegistry.get(dialogId).isPresent()) {
+      return false;
+    }
+
+    sendFailureMessage(source, "Dialog not found: " + dialogId);
+    return true;
   }
 }

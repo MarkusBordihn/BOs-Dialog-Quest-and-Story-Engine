@@ -53,4 +53,10 @@ public class QuestCatalogGameTest {
     QuestCatalogGameTestHelper.factChangeShowsAndHidesCatalogEntry(helper);
     helper.succeed();
   }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void clientMatchesServerAfterRandomChanges(GameTestHelper helper) {
+    QuestCatalogGameTestHelper.clientMatchesServerAfterRandomChanges(helper);
+    helper.succeed();
+  }
 }

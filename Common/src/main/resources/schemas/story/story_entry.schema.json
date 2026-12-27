@@ -4,7 +4,7 @@
   "title": "Dialog, Quest and Story Engine Story Entry Definition",
   "type": "object",
   "required": ["schema", "type", "title_key", "theme", "pages"],
-  "additionalProperties": false,
+  "additionalProperties": false, "patternProperties": {"^[_$]": {}},
   "properties": {
     "$schema": {"type": "string"},
     "schema": {"type": "integer", "const": 1},
@@ -21,7 +21,7 @@
       "items": {
         "type": "object",
         "required": ["text_key"],
-        "additionalProperties": false,
+        "additionalProperties": false, "patternProperties": {"^[_$]": {}},
         "properties": {
           "text_key": {"type": "string"}
         }

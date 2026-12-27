@@ -36,4 +36,12 @@ public enum InteractionType {
   public String key() {
     return this.key;
   }
+
+  public boolean isApplicableTo(TargetKind targetKind, boolean isHolopad) {
+    return switch (this) {
+      case RIGHT_CLICK -> true;
+      case STEP_ON -> targetKind != TargetKind.ENTITY;
+      case OPEN_HOLOPAD -> isHolopad;
+    };
+  }
 }

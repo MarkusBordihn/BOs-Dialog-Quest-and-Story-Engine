@@ -19,6 +19,8 @@
 
 package de.markusbordihn.dialogqueststoryengine.gametest;
 
+import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataSet;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
@@ -27,18 +29,27 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.interaction.InteractionEvents;
+import de.markusbordihn.dialogqueststoryengine.network.C2SRateLimiter;
 import de.markusbordihn.dialogqueststoryengine.network.message.InteractionScreenDataMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.OpenInteractionScreenMessage;
+import de.markusbordihn.dialogqueststoryengine.network.message.OpenOverviewScreenMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.RemoveInteractionMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.SaveInteractionMessage;
+import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
 import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 
 public final class InteractionBindingGameTestHelper {
@@ -194,13 +205,103 @@ public final class InteractionBindingGameTestHelper {
     }
   }
 
+  public static void testUsedTypesAreNeverOverwritten(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      RecordingServerPlayer player = environment.player();
+      InteractionSavedData data = InteractionSavedData.get(environment.server());
+      helper.setBlock(TARGET_BLOCK, Blocks.STONE);
+      BlockPos blockPos = helper.absolutePos(TARGET_BLOCK);
+      InteractionEntry entry =
+          registerMessage(environment, helper, blockPos, InteractionType.RIGHT_CLICK, false);
+      player.setPermissionLevel(2);
+
+      saveNew(player, entry.withEdits(InteractionType.STEP_ON, "Plate"));
+      environment.assertEquals("A new entry removes nothing", 2, data.size());
+      environment.assertEquals(
+          "The editor gets the new list",
+          2,
+          environment.lastPacket(SyncInteractionDataMessage.class).entries().size());
+
+      saveNew(player, entry.withEdits(InteractionType.RIGHT_CLICK, "Second"));
+      environment.assertTrue(
+          "The refusal is reported", player.hasMessage("'Second' was not saved"));
+      player.runCommand("dqse bind right_click Third");
+      InteractionEvents.handleRightClickBlock(player, blockPos, helper.getLevel());
+      environment.assertTrue(
+          "Binding names the existing trigger",
+          player.hasMessage("already has the on_block_interact trigger 'Test'"));
+      player.runCommand("dqse bind open_holopad Fourth");
+      InteractionEvents.handleRightClickBlock(player, blockPos, helper.getLevel());
+      environment.assertTrue(
+          "Binding refuses types that never fire", player.hasMessage("does not work on"));
+      environment.assertEquals("Nothing was added", 2, data.size());
+      environment.assertEquals(
+          "The first entry is unchanged",
+          entry.save(),
+          data.getInteraction(entry.targetId(), entry.eventType()).save());
+    }
+  }
+
+  public static void testWandInTheAirOpensTheMenu(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      RecordingServerPlayer player = environment.player();
+      Item wand =
+          BuiltInRegistries.ITEM.get(
+              new ResourceLocation(Constants.MOD_ID, Constants.INTERACTION_WAND));
+      player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(wand));
+
+      wand.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+      environment.assertTrue(
+          "Players get no menu", !environment.network().has(OpenOverviewScreenMessage.class));
+
+      player.setPermissionLevel(2);
+      wand.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+      environment.assertEquals(
+          "Operators get the main menu",
+          ScreenType.MAIN,
+          environment.lastPacket(OpenOverviewScreenMessage.class).screenType());
+    }
+  }
+
+  public static void testEditorPacketsAreRateLimited(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      RecordingServerPlayer player = environment.player();
+      InteractionSavedData data = InteractionSavedData.get(environment.server());
+      InteractionEntry entry =
+          createEntry(
+              helper, helper.absolutePos(TARGET_BLOCK), InteractionType.RIGHT_CLICK, false);
+      player.setPermissionLevel(2);
+      data.register(entry);
+      while (C2SRateLimiter.allow(player.getUUID())) {}
+
+      open(player, entry);
+      environment.assertTrue(
+          "Opening is dropped", environment.network().captured().isEmpty());
+      remove(player, entry);
+      environment.assertEquals("Removing is dropped", 1, data.size());
+      save(player, entry.eventType(), entry.withEdits(InteractionType.RIGHT_CLICK, "Changed"));
+      environment.assertEquals(
+          "Saving is dropped",
+          entry.label(),
+          data.getInteraction(entry.targetId(), entry.eventType()).label());
+      C2SRateLimiter.clear(player.getUUID());
+    }
+  }
+
   private static void save(
       RecordingServerPlayer player,
       InteractionEventType previousEventType,
       InteractionEntry entry) {
     UiActionTestDriver.receiveOnServer(
         player,
-        new SaveInteractionMessage(previousEventType, entry),
+        new SaveInteractionMessage(Optional.of(previousEventType), entry),
+        SaveInteractionMessage::create);
+  }
+
+  private static void saveNew(RecordingServerPlayer player, InteractionEntry entry) {
+    UiActionTestDriver.receiveOnServer(
+        player,
+        new SaveInteractionMessage(Optional.empty(), entry),
         SaveInteractionMessage::create);
   }
 

@@ -65,4 +65,22 @@ public class InteractionBindingGameTest {
     InteractionBindingGameTestHelper.testEditorPacketsNeedPermission(helper);
     helper.succeed();
   }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void testUsedTypesAreNeverOverwritten(GameTestHelper helper) {
+    InteractionBindingGameTestHelper.testUsedTypesAreNeverOverwritten(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void testWandInTheAirOpensTheMenu(GameTestHelper helper) {
+    InteractionBindingGameTestHelper.testWandInTheAirOpensTheMenu(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void testEditorPacketsAreRateLimited(GameTestHelper helper) {
+    InteractionBindingGameTestHelper.testEditorPacketsAreRateLimited(helper);
+    helper.succeed();
+  }
 }

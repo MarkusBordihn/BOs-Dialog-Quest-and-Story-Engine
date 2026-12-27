@@ -49,6 +49,12 @@ public class PlayerSyncGameTest {
   }
 
   @GameTest(template = "gametest.3x3x3")
+  public void traceIsClearedOnLogout(GameTestHelper helper) {
+    PlayerSyncGameTestHelper.traceIsClearedOnLogout(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
   public void editorReceivesServerContent(GameTestHelper helper) {
     PlayerSyncGameTestHelper.editorReceivesServerContent(helper);
     helper.succeed();

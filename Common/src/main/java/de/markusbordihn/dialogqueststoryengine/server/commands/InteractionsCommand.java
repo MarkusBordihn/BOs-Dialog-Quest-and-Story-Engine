@@ -21,15 +21,17 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
-import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
-import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.OpenOverviewScreenMessage;
-import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
 import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
-import java.util.List;
+import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
+import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.server.level.ServerPlayer;
 
 public class InteractionsCommand extends Command {
@@ -39,7 +41,40 @@ public class InteractionsCommand extends Command {
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("interactions")
         .requires(source -> source.hasPermission(PERMISSION_LEVEL))
-        .executes(context -> executeOpenOverview(context.getSource()));
+        .executes(context -> executeOpenOverview(context.getSource()))
+        .then(
+            Commands.literal("reset")
+                .executes(
+                    context ->
+                        executeReset(
+                            context.getSource(), context.getSource().getPlayerOrException()))
+                .then(
+                    Commands.argument("target", EntityArgument.player())
+                        .executes(
+                            context ->
+                                executeReset(
+                                    context.getSource(),
+                                    EntityArgument.getPlayer(context, "target")))));
+  }
+
+  private static int executeReset(CommandSourceStack source, ServerPlayer target) {
+    Optional<PlayerState> playerState = PlayerStateService.get(target.getUUID());
+    if (playerState.isEmpty()) {
+      sendFailureMessage(source, "interactions reset: player state is not loaded.");
+      return 0;
+    }
+
+    int removedFacts =
+        PlayerStateService.removeFactsWithPrefix(
+            playerState.get(), FactScope.PLAYER, DialogMemoryKeys.INTERACTION_ONCE_PREFIX);
+    sendSuccessMessage(
+        source,
+        "interactions reset: "
+            + removedFacts
+            + " once-interaction(s) of "
+            + target.getGameProfile().getName()
+            + " can run again.");
+    return 1;
   }
 
   private static int executeOpenOverview(CommandSourceStack source) {
@@ -49,10 +84,6 @@ public class InteractionsCommand extends Command {
       return 0;
     }
 
-    List<InteractionEntry> entries = InteractionSavedData.get(source.getServer()).getAllEntries();
-    for (SyncInteractionDataMessage message : SyncInteractionDataMessage.paged(entries)) {
-      NetworkHandlerManager.sendToPlayer(player, message);
-    }
     EditorContentSync.send(player);
     NetworkHandlerManager.sendToPlayer(
         player, new OpenOverviewScreenMessage(ScreenType.INTERACTIONS));

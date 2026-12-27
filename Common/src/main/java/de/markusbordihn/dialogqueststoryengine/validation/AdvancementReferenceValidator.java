@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.validation;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
@@ -51,6 +52,7 @@ final class AdvancementReferenceValidator {
                     Map.of("advancement", advancementCondition.advancementId().toString())));
           }
         };
+    ContentConditions.visitQuests(QuestContentRegistry.all(), visitor);
     ContentConditions.visitDialogs(DialogContentRegistry.all(), visitor);
     ContentConditions.visitInteractions(InteractionContentRegistry.all(), visitor);
     ContentConditions.visitMarkers(MarkerContentRegistry.all(), visitor);

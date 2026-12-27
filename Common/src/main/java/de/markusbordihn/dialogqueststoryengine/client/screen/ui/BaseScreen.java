@@ -19,10 +19,11 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui;
 
-import de.markusbordihn.dialogqueststoryengine.client.screen.ScreenType;
+import de.markusbordihn.dialogqueststoryengine.client.screen.MainScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BottomBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ConfirmModal;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScrollPanel;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TitleBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Tooltip;
@@ -53,13 +54,13 @@ public abstract class BaseScreen extends ScrollPanel {
   private Panel overlayPanel;
   private int tooltipHoverTicks;
   private Widget tooltipCandidate;
-  private ScreenType screenType;
   private List<BreadcrumbBar.Segment> breadcrumbAncestors = List.of();
   private String breadcrumbLabel = "";
 
   private BreadcrumbBar breadcrumbBar;
   private TitleBar titleBar;
   private BottomBar bottomBar;
+  private boolean isDiscarded;
 
   protected BaseScreen() {
     super(0, 0, 0, 0);
@@ -101,7 +102,7 @@ public abstract class BaseScreen extends ScrollPanel {
     List<BreadcrumbBar.Segment> child = new ArrayList<>(this.breadcrumbAncestors);
     child.add(
         new BreadcrumbBar.Segment(
-            myLabel, () -> Minecraft.getInstance().setScreen(this.getScreenWrapper())));
+            myLabel, () -> Minecraft.getInstance().setScreen(this.getScreenWrapper()), this));
 
     return child;
   }
@@ -118,8 +119,68 @@ public abstract class BaseScreen extends ScrollPanel {
   }
 
   public void closeScreen() {
-    Minecraft minecraft = Minecraft.getInstance();
-    minecraft.setScreen(this.previousScreen);
+    Screen screen = this.previousScreen;
+    while (screen instanceof ScreenWrapper screenWrapper && screenWrapper.baseScreen.isDiscarded) {
+      screen = screenWrapper.baseScreen.previousScreen;
+    }
+    Minecraft.getInstance().setScreen(screen);
+  }
+
+  protected boolean hasUnsavedChanges() {
+    return false;
+  }
+
+  protected void confirmDiscard(String messageKey, Runnable onDiscard) {
+    this.openModal(
+        new ConfirmModal(
+            this.screenWidth,
+            this.screenHeight,
+            "confirm.discard.title",
+            messageKey,
+            "",
+            "button.discard",
+            () -> {
+              this.closeModal();
+              onDiscard.run();
+            },
+            this::closeModal));
+  }
+
+  private void requestClose() {
+    if (this.hasUnsavedChanges()) {
+      this.confirmDiscard("confirm.discard.message", this::closeScreen);
+      return;
+    }
+
+    this.closeScreen();
+  }
+
+  private void leaveFor(BaseScreen targetScreen, Runnable navigation) {
+    List<BaseScreen> leftScreens = this.screensAbove(targetScreen);
+    if (leftScreens.stream().noneMatch(BaseScreen::hasUnsavedChanges)) {
+      navigation.run();
+      return;
+    }
+
+    this.confirmDiscard(
+        "confirm.discard.message",
+        () -> {
+          leftScreens.forEach(leftScreen -> leftScreen.isDiscarded = true);
+          navigation.run();
+        });
+  }
+
+  private List<BaseScreen> screensAbove(BaseScreen targetScreen) {
+    List<BaseScreen> screens = new ArrayList<>();
+    BaseScreen screen = this;
+    while (screen != null && screen != targetScreen) {
+      screens.add(screen);
+      screen =
+          screen.previousScreen instanceof ScreenWrapper screenWrapper
+              ? screenWrapper.baseScreen
+              : null;
+    }
+    return screens;
   }
 
   public Screen getScreenWrapper() {
@@ -155,14 +216,6 @@ public abstract class BaseScreen extends ScrollPanel {
 
   public boolean hasModal() {
     return !this.modalPanels.isEmpty();
-  }
-
-  public ScreenType getScreenType() {
-    return this.screenType;
-  }
-
-  public void setScreenType(ScreenType type) {
-    this.screenType = type;
   }
 
   public void setSizeProportional(float widthFraction, float heightFraction) {
@@ -201,8 +254,10 @@ public abstract class BaseScreen extends ScrollPanel {
             screenWidth,
             this.breadcrumbAncestors,
             this.breadcrumbLabel,
-            BaseScreen::closeAll);
-    this.titleBar = new TitleBar(0, 0, 0, this::getPanelTitle, this::closeScreen);
+            segment -> this.leaveFor(segment.targetScreen(), segment.action()),
+            () -> this.leaveFor(null, MainScreen::open),
+            () -> this.leaveFor(null, BaseScreen::closeAll));
+    this.titleBar = new TitleBar(0, 0, 0, this::getPanelTitle, this::requestClose);
     this.bottomBar =
         new BottomBar(
             0,
@@ -369,6 +424,15 @@ public abstract class BaseScreen extends ScrollPanel {
       return true;
     }
 
+    if (this.hasModal()) {
+      Panel top = this.modalPanels.peek();
+      if (top != null && top.isVisible()) {
+        return top.isMouseOver(mouseX, mouseY)
+            ? top.mouseClicked(mouseX, mouseY, button)
+            : this.closeModalAndReturn();
+      }
+    }
+
     if (this.breadcrumbBar != null && this.breadcrumbBar.isMouseOver(mouseX, mouseY)) {
       return this.breadcrumbBar.mouseClicked(mouseX, mouseY, button);
     }
@@ -381,15 +445,6 @@ public abstract class BaseScreen extends ScrollPanel {
 
     if (this.titleBar != null && this.titleBar.mouseClicked(mouseX, mouseY, button)) {
       return true;
-    }
-
-    if (this.hasModal()) {
-      Panel top = this.modalPanels.peek();
-      if (top != null && top.isVisible()) {
-        return top.isMouseOver(mouseX, mouseY)
-            ? top.mouseClicked(mouseX, mouseY, button)
-            : this.closeModalAndReturn();
-      }
     }
 
     return this.isInScrollArea((int) mouseY, (int) mouseY)
@@ -439,7 +494,7 @@ public abstract class BaseScreen extends ScrollPanel {
         this.closeModal();
         return true;
       }
-      this.closeScreen();
+      this.requestClose();
       return true;
     }
 
@@ -520,7 +575,7 @@ public abstract class BaseScreen extends ScrollPanel {
 
     @Override
     public void onClose() {
-      this.baseScreen.closeScreen();
+      this.baseScreen.requestClose();
     }
 
     @Override

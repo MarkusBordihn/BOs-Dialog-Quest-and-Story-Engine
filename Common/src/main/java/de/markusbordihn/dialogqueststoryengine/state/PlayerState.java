@@ -22,10 +22,13 @@ package de.markusbordihn.dialogqueststoryengine.state;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +39,7 @@ public final class PlayerState {
   private final EnumMap<FactScope, Map<String, FactValue>> facts;
   private final Map<ResourceLocation, QuestProgress> quests;
   private final StoryProgress stories;
+  private final List<PlayerStateChanges> changeRecorders = new ArrayList<>();
   private ResourceLocation trackedQuestId;
   private volatile boolean dirty;
 
@@ -46,7 +50,8 @@ public final class PlayerState {
       this.facts.put(scope, new HashMap<>());
     }
     this.quests = new LinkedHashMap<>();
-    this.stories = new StoryProgress();
+    this.stories =
+        new StoryProgress(storyId -> this.recordChange(new StateDependency.Story(storyId)));
     this.dirty = false;
   }
 
@@ -66,8 +71,28 @@ public final class PlayerState {
     this.dirty = false;
   }
 
+  public PlayerStateChanges startRecordingChanges() {
+    PlayerStateChanges changes = new PlayerStateChanges();
+    this.changeRecorders.add(changes);
+    return changes;
+  }
+
+  public void stopRecordingChanges(PlayerStateChanges changes) {
+    this.changeRecorders.remove(changes);
+  }
+
+  void recordChange(StateDependency change) {
+    for (PlayerStateChanges changes : this.changeRecorders) {
+      changes.record(change);
+    }
+  }
+
   public void setFact(FactScope scope, String key, FactValue value) {
-    this.facts.get(scope).put(key, value);
+    if (value.equals(this.facts.get(scope).put(key, value))) {
+      return;
+    }
+
+    this.recordChange(new StateDependency.Fact(scope, key));
     this.markDirty();
   }
 
@@ -77,6 +102,7 @@ public final class PlayerState {
 
   public void removeFact(FactScope scope, String key) {
     if (this.facts.get(scope).remove(key) != null) {
+      this.recordChange(new StateDependency.Fact(scope, key));
       this.markDirty();
     }
   }
@@ -98,12 +124,14 @@ public final class PlayerState {
   }
 
   public QuestProgress getOrCreateQuest(ResourceLocation questId, QuestState initialState) {
-    return this.quests.computeIfAbsent(
-        questId,
-        ignored -> {
-          this.markDirty();
-          return new QuestProgress(initialState);
-        });
+    QuestProgress existing = this.quests.get(questId);
+    if (existing != null) {
+      return existing;
+    }
+
+    QuestProgress created = new QuestProgress(initialState);
+    this.putQuestDirect(questId, created);
+    return created;
   }
 
   public QuestProgress getQuest(ResourceLocation questId) {
@@ -119,12 +147,27 @@ public final class PlayerState {
   }
 
   public void putQuestDirect(ResourceLocation questId, QuestProgress questProgress) {
-    this.quests.put(questId, questProgress);
+    this.putQuestFromCodec(questId, questProgress);
+    this.recordChange(new StateDependency.Quest(questId));
     this.markDirty();
   }
 
+  public QuestProgress removeQuest(ResourceLocation questId) {
+    QuestProgress removedProgress = this.quests.remove(questId);
+    if (removedProgress != null) {
+      removedProgress.detach();
+      this.recordChange(new StateDependency.Quest(questId));
+      this.markDirty();
+    }
+    return removedProgress;
+  }
+
   void putQuestFromCodec(ResourceLocation questId, QuestProgress questProgress) {
-    this.quests.put(questId, questProgress);
+    QuestProgress replacedProgress = this.quests.put(questId, questProgress);
+    if (replacedProgress != null) {
+      replacedProgress.detach();
+    }
+    questProgress.attachTo(this, questId);
   }
 
   public ResourceLocation trackedQuestId() {

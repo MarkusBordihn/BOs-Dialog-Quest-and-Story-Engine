@@ -19,9 +19,6 @@
 
 package de.markusbordihn.dialogqueststoryengine.state;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonPrimitive;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.PlayerStateSchema;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
@@ -30,22 +27,18 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepState;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.migration.PlayerStateMigration;
 import de.markusbordihn.dialogqueststoryengine.migration.PlayerStateMigrationRegistry;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 public final class PlayerStateCodec {
-
-  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final String TAG_ROOT = Constants.MOD_ID;
   private static final String TAG_SCHEMA = "schema";
@@ -57,7 +50,8 @@ public final class PlayerStateCodec {
   private static final String TAG_QUEST_ID = "quest_id";
   private static final String TAG_QUEST_STATE = "quest_state";
   private static final String TAG_QUEST_REVISION = "quest_revision";
-  private static final String TAG_QUEST_LAST_REWARDED_REVISION = "quest_last_rewarded_revision";
+  private static final String TAG_QUEST_COMPLETION_ACTIONS_APPLIED =
+      "quest_completion_actions_applied";
   private static final String TAG_QUEST_REWARD_CLAIM_STATE = "quest_reward_claim_state";
   private static final String TAG_STEPS = "steps";
   private static final String TAG_STEP_ID = "step_id";
@@ -90,45 +84,39 @@ public final class PlayerStateCodec {
     return root;
   }
 
+  public static boolean hasNewerSchema(CompoundTag nbt) {
+    CompoundTag data = resolveDataTag(nbt);
+    return data != null && data.getInt(TAG_SCHEMA) > PlayerStateSchema.CURRENT;
+  }
+
   public static PlayerState fromNbt(CompoundTag nbt, UUID playerUuid) {
-    try {
-      CompoundTag data = resolveDataTag(nbt);
-      if (data == null) {
-        return new PlayerState(playerUuid);
-      }
-
-      int schema = data.getInt(TAG_SCHEMA);
-      CompoundTag migrated = applyMigrations(data, schema);
-
-      PlayerState playerState = new PlayerState(playerUuid);
-      decodeFacts(migrated, playerState);
-      decodeQuests(migrated, playerState);
-      decodeStories(migrated, playerState);
-      if (migrated.contains(TAG_TRACKED_QUEST_ID)) {
-        ResourceLocation tracked =
-            ResourceLocation.tryParse(migrated.getString(TAG_TRACKED_QUEST_ID));
-        if (tracked != null) {
-          playerState.restoreTrackedQuestId(tracked);
-        }
-      }
-      playerState.clearDirty();
+    PlayerState playerState = new PlayerState(playerUuid);
+    CompoundTag data = resolveDataTag(nbt);
+    if (data == null) {
       return playerState;
-    } catch (Exception exception) {
-      log.warn(
-          "{} Corrupt player state for UUID {} - resetting to empty state. Cause: {}",
-          Constants.LOG_PREFIX,
-          playerUuid,
-          exception.getMessage());
-      return new PlayerState(playerUuid);
     }
+
+    CompoundTag migrated = migrate(data, PlayerStateMigrationRegistry.INSTANCE.getMigrations());
+    decodeFacts(migrated, playerState);
+    decodeQuests(migrated, playerState);
+    decodeStories(migrated, playerState);
+    if (migrated.contains(TAG_TRACKED_QUEST_ID)) {
+      ResourceLocation tracked =
+          ResourceLocation.tryParse(migrated.getString(TAG_TRACKED_QUEST_ID));
+      if (tracked != null) {
+        playerState.restoreTrackedQuestId(tracked);
+      }
+    }
+    playerState.clearDirty();
+    return playerState;
   }
 
   private static CompoundTag resolveDataTag(CompoundTag nbt) {
     if (nbt == null) {
       return null;
     }
-    if (nbt.contains(TAG_ROOT, Tag.TAG_COMPOUND)) {
-      return nbt.getCompound(TAG_ROOT);
+    if (nbt.contains(TAG_ROOT)) {
+      return compound(nbt, TAG_ROOT);
     }
     if (nbt.contains(TAG_SCHEMA)) {
       return nbt;
@@ -136,17 +124,44 @@ public final class PlayerStateCodec {
     return null;
   }
 
-  private static CompoundTag applyMigrations(CompoundTag data, int schema) {
-    if (schema >= PlayerStateSchema.CURRENT) {
-      return data;
-    }
-    for (var migration : PlayerStateMigrationRegistry.INSTANCE.getMigrations()) {
+  static CompoundTag migrate(CompoundTag data, List<PlayerStateMigration> migrations) {
+    CompoundTag migrated = data;
+    int schema = data.getInt(TAG_SCHEMA);
+    for (PlayerStateMigration migration : migrations) {
       if (migration.sourceSchema() == schema) {
-        data = nbtFromJson(migration.migrate(jsonFromNbt(data)));
+        migrated = migration.migrate(migrated);
         schema = migration.targetSchema();
       }
     }
-    return data;
+    if (schema != PlayerStateSchema.CURRENT) {
+      throw new IllegalArgumentException(
+          "no migration from schema " + schema + " to " + PlayerStateSchema.CURRENT);
+    }
+
+    return migrated;
+  }
+
+  private static CompoundTag compound(CompoundTag data, String key) {
+    Tag tag = data.get(key);
+    if (tag == null) {
+      return new CompoundTag();
+    }
+    if (tag instanceof CompoundTag compoundTag) {
+      return compoundTag;
+    }
+    throw new IllegalArgumentException("'" + key + "' is not a compound");
+  }
+
+  private static ListTag compoundList(CompoundTag data, String key) {
+    Tag tag = data.get(key);
+    if (tag == null) {
+      return new ListTag();
+    }
+    if (tag instanceof ListTag listTag
+        && (listTag.isEmpty() || listTag.getElementType() == Tag.TAG_COMPOUND)) {
+      return listTag;
+    }
+    throw new IllegalArgumentException("'" + key + "' is not a list of compounds");
   }
 
   private static ListTag encodeFacts(PlayerState playerState) {
@@ -164,10 +179,7 @@ public final class PlayerStateCodec {
   }
 
   private static void decodeFacts(CompoundTag data, PlayerState playerState) {
-    if (!data.contains(TAG_FACTS, Tag.TAG_LIST)) {
-      return;
-    }
-    ListTag factsList = data.getList(TAG_FACTS, Tag.TAG_COMPOUND);
+    ListTag factsList = compoundList(data, TAG_FACTS);
     for (int i = 0; i < factsList.size(); i++) {
       CompoundTag factTag = factsList.getCompound(i);
       FactScope scope = FactScope.fromName(factTag.getString(TAG_SCOPE));
@@ -193,7 +205,8 @@ public final class PlayerStateCodec {
       QuestProgress questProgress = entry.getValue();
       questTag.putString(TAG_QUEST_STATE, questProgress.state().name());
       questTag.putInt(TAG_QUEST_REVISION, questProgress.revision());
-      questTag.putInt(TAG_QUEST_LAST_REWARDED_REVISION, questProgress.lastRewardedRevision());
+      questTag.putBoolean(
+          TAG_QUEST_COMPLETION_ACTIONS_APPLIED, questProgress.completionActionsApplied());
       questTag.putString(TAG_QUEST_REWARD_CLAIM_STATE, questProgress.rewardClaimState().name());
       questTag.put(TAG_STEPS, encodeSteps(questProgress));
       questsList.add(questTag);
@@ -216,10 +229,7 @@ public final class PlayerStateCodec {
   }
 
   private static void decodeQuests(CompoundTag data, PlayerState playerState) {
-    if (!data.contains(TAG_QUESTS, Tag.TAG_LIST)) {
-      return;
-    }
-    ListTag questsList = data.getList(TAG_QUESTS, Tag.TAG_COMPOUND);
+    ListTag questsList = compoundList(data, TAG_QUESTS);
     for (int i = 0; i < questsList.size(); i++) {
       CompoundTag questTag = questsList.getCompound(i);
       ResourceLocation questId = ResourceLocation.tryParse(questTag.getString(TAG_QUEST_ID));
@@ -231,13 +241,10 @@ public final class PlayerStateCodec {
         questState = QuestState.NOT_STARTED;
       }
       int revision = questTag.getInt(TAG_QUEST_REVISION);
-      int lastRewardedRevision =
-          questTag.contains(TAG_QUEST_LAST_REWARDED_REVISION, Tag.TAG_INT)
-              ? questTag.getInt(TAG_QUEST_LAST_REWARDED_REVISION)
-              : -1;
-      Map<String, StepProgress> steps = decodeSteps(questTag);
       QuestProgress questProgress =
-          new QuestProgress(questState, revision, lastRewardedRevision, steps);
+          new QuestProgress(questState, revision, decodeSteps(questTag));
+      questProgress.setCompletionActionsApplied(
+          questTag.getBoolean(TAG_QUEST_COMPLETION_ACTIONS_APPLIED));
       questProgress.restoreRewardClaimState(
           RewardClaimState.fromName(questTag.getString(TAG_QUEST_REWARD_CLAIM_STATE)));
       playerState.putQuestFromCodec(questId, questProgress);
@@ -246,10 +253,7 @@ public final class PlayerStateCodec {
 
   private static Map<String, StepProgress> decodeSteps(CompoundTag questTag) {
     Map<String, StepProgress> steps = new LinkedHashMap<>();
-    if (!questTag.contains(TAG_STEPS, Tag.TAG_LIST)) {
-      return steps;
-    }
-    ListTag stepsList = questTag.getList(TAG_STEPS, Tag.TAG_COMPOUND);
+    ListTag stepsList = compoundList(questTag, TAG_STEPS);
     for (int i = 0; i < stepsList.size(); i++) {
       CompoundTag stepTag = stepsList.getCompound(i);
       String stepId = stepTag.getString(TAG_STEP_ID);
@@ -289,63 +293,27 @@ public final class PlayerStateCodec {
   }
 
   private static void decodeStories(CompoundTag data, PlayerState playerState) {
-    if (!data.contains(TAG_STORIES, Tag.TAG_COMPOUND)) {
-      return;
-    }
-    CompoundTag storiesTag = data.getCompound(TAG_STORIES);
+    CompoundTag storiesTag = compound(data, TAG_STORIES);
     if (storiesTag.contains(TAG_STORY_REVISION, Tag.TAG_INT)) {
       playerState.stories().setRevision(storiesTag.getInt(TAG_STORY_REVISION));
     }
 
-    if (storiesTag.contains(TAG_UNLOCKED, Tag.TAG_LIST)) {
-      ListTag unlockedList = storiesTag.getList(TAG_UNLOCKED, Tag.TAG_COMPOUND);
-      for (int i = 0; i < unlockedList.size(); i++) {
-        ResourceLocation storyId =
-            ResourceLocation.tryParse(unlockedList.getCompound(i).getString(TAG_STORY_ID));
-        if (storyId != null) {
-          playerState.unlockStory(storyId);
-        }
+    ListTag unlockedList = compoundList(storiesTag, TAG_UNLOCKED);
+    for (int i = 0; i < unlockedList.size(); i++) {
+      ResourceLocation storyId =
+          ResourceLocation.tryParse(unlockedList.getCompound(i).getString(TAG_STORY_ID));
+      if (storyId != null) {
+        playerState.unlockStory(storyId);
       }
     }
 
-    if (storiesTag.contains(TAG_READ, Tag.TAG_LIST)) {
-      ListTag readList = storiesTag.getList(TAG_READ, Tag.TAG_COMPOUND);
-      for (int i = 0; i < readList.size(); i++) {
-        ResourceLocation storyId =
-            ResourceLocation.tryParse(readList.getCompound(i).getString(TAG_STORY_ID));
-        if (storyId != null) {
-          playerState.markStoryRead(storyId);
-        }
+    ListTag readList = compoundList(storiesTag, TAG_READ);
+    for (int i = 0; i < readList.size(); i++) {
+      ResourceLocation storyId =
+          ResourceLocation.tryParse(readList.getCompound(i).getString(TAG_STORY_ID));
+      if (storyId != null) {
+        playerState.markStoryRead(storyId);
       }
     }
-  }
-
-  private static JsonObject jsonFromNbt(CompoundTag tag) {
-    JsonObject jsonObject = new JsonObject();
-    for (String key : tag.getAllKeys()) {
-      Tag nbtValue = tag.get(key);
-      if (nbtValue instanceof StringTag stringTag) {
-        jsonObject.addProperty(key, stringTag.getAsString());
-      } else if (nbtValue instanceof IntTag intTag) {
-        jsonObject.addProperty(key, intTag.getAsInt());
-      }
-    }
-    return jsonObject;
-  }
-
-  private static CompoundTag nbtFromJson(JsonObject jsonObject) {
-    CompoundTag tag = new CompoundTag();
-    for (Map.Entry<String, JsonElement> entry : jsonObject.entrySet()) {
-      JsonElement element = entry.getValue();
-      if (element.isJsonPrimitive()) {
-        JsonPrimitive primitive = element.getAsJsonPrimitive();
-        if (primitive.isString()) {
-          tag.putString(entry.getKey(), primitive.getAsString());
-        } else if (primitive.isNumber()) {
-          tag.putInt(entry.getKey(), primitive.getAsInt());
-        }
-      }
-    }
-    return tag;
   }
 }

@@ -20,19 +20,27 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen.editor;
 
 public record EditorField(
-    String labelKey, String suggestion, int maxLength, ReferenceSource reference) {
+    String labelKey,
+    String suggestion,
+    int maxLength,
+    ReferenceSource reference,
+    boolean isRequired) {
 
   private static final int ID_MAX_LENGTH = 200;
 
   static EditorField id(String labelKey, String suggestion) {
-    return new EditorField(labelKey, suggestion, ID_MAX_LENGTH, ReferenceSource.NONE);
+    return new EditorField(labelKey, suggestion, ID_MAX_LENGTH, ReferenceSource.NONE, true);
   }
 
   static EditorField reference(String labelKey, ReferenceSource reference) {
-    return new EditorField(labelKey, "", ID_MAX_LENGTH, reference);
+    return new EditorField(labelKey, "", ID_MAX_LENGTH, reference, true);
   }
 
   static EditorField text(String labelKey, String suggestion, int maxLength) {
-    return new EditorField(labelKey, suggestion, maxLength, ReferenceSource.NONE);
+    return new EditorField(labelKey, suggestion, maxLength, ReferenceSource.NONE, true);
+  }
+
+  static EditorField optionalText(String labelKey, String suggestion, int maxLength) {
+    return new EditorField(labelKey, suggestion, maxLength, ReferenceSource.NONE, false);
   }
 }

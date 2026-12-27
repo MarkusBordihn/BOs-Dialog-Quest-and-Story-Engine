@@ -24,11 +24,14 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepContext;
 import de.markusbordihn.dialogqueststoryengine.registry.QuestStepHandler;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -110,33 +113,43 @@ public final class LocationStepType implements QuestStepHandler {
       return;
     }
 
-    JsonObject jsonObject = context.step().typeSpecificJson();
+    targetArea(context.step())
+        .filter(
+            area -> area.contains(player.level().dimension().location(), player.blockPosition()))
+        .ifPresent(area -> context.setProgress(1));
+  }
+
+  @Override
+  public Set<QuestStepTrigger> triggers(RawQuestStep step) {
+    return targetArea(step)
+        .map(
+            area ->
+                QuestStepTrigger.blockChangeWithin(area.dimension(), area.center(), area.radius()))
+        .orElse(Set.of());
+  }
+
+  private static Optional<TargetArea> targetArea(RawQuestStep step) {
+    JsonObject jsonObject = step.typeSpecificJson();
     if (!jsonObject.has(FIELD_DIMENSION)
         || !jsonObject.has(FIELD_X)
         || !jsonObject.has(FIELD_Y)
         || !jsonObject.has(FIELD_Z)) {
-      return;
+      return Optional.empty();
     }
 
     ResourceLocation dimension =
         ResourceLocation.tryParse(jsonObject.get(FIELD_DIMENSION).getAsString());
-    if (dimension == null || !player.level().dimension().location().equals(dimension)) {
-      return;
+    int radius = readRadius(jsonObject);
+    if (dimension == null || radius <= 0) {
+      return Optional.empty();
     }
 
-    BlockPos targetPosition =
+    BlockPos center =
         new BlockPos(
             jsonObject.get(FIELD_X).getAsInt(),
             jsonObject.get(FIELD_Y).getAsInt(),
             jsonObject.get(FIELD_Z).getAsInt());
-    int radius = readRadius(jsonObject);
-    if (radius <= 0) {
-      return;
-    }
-
-    if (player.blockPosition().distSqr(targetPosition) <= (double) radius * radius) {
-      context.setProgress(1);
-    }
+    return Optional.of(new TargetArea(dimension, center, radius));
   }
 
   private static int readRadius(JsonObject jsonObject) {
@@ -148,6 +161,14 @@ public final class LocationStepType implements QuestStepHandler {
       return jsonObject.get(FIELD_RADIUS).getAsInt();
     } catch (Exception e) {
       return 0;
+    }
+  }
+
+  private record TargetArea(ResourceLocation dimension, BlockPos center, int radius) {
+
+    private boolean contains(ResourceLocation playerDimension, BlockPos playerPosition) {
+      return this.dimension.equals(playerDimension)
+          && playerPosition.distSqr(this.center) <= (double) this.radius * this.radius;
     }
   }
 }

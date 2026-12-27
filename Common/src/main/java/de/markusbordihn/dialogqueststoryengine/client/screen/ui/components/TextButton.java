@@ -32,7 +32,7 @@ import net.minecraft.network.chat.Component;
 public class TextButton extends AbstractButton {
 
   private Component label;
-  private Consumer<TextButton> onPressCallback;
+  private final Consumer<TextButton> onPressCallback;
 
   public TextButton(
       int posX, int posY, int width, int height, String label, Consumer<TextButton> onPress) {
@@ -46,20 +46,12 @@ public class TextButton extends AbstractButton {
     this.onPressCallback = onPress;
   }
 
-  public Component getLabel() {
-    return this.label;
-  }
-
   public void setLabel(String label) {
     this.label = TextComponent.of(label);
   }
 
   public void setLabel(Component label) {
     this.label = label;
-  }
-
-  public void setOnPress(Consumer<TextButton> onPress) {
-    this.onPressCallback = onPress;
   }
 
   @Override

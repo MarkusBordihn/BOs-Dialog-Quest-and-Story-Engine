@@ -39,15 +39,12 @@ public class MainScreen extends BaseScreen {
     {"Interactions", "section.interactions.desc"},
     {"Dialogs", "section.dialogs.desc"},
     {"Quests", "section.quests.desc"},
-    {"Tasks", "section.tasks.desc"},
     {"Stories", "section.stories.desc"},
     {"Themes", "section.themes.desc"},
-    {"Actions", "section.actions.desc"},
   };
 
   public MainScreen() {
     this.setBreadcrumb(List.of(), "Home");
-    this.setScreenType(ScreenType.MAIN);
   }
 
   public static void open() {
@@ -110,10 +107,8 @@ public class MainScreen extends BaseScreen {
       case "Interactions" -> new InteractionOverviewScreen(ancestors).openScreen();
       case "Dialogs" -> new DialogOverviewScreen(ancestors).openScreen();
       case "Quests" -> new QuestOverviewScreen(ancestors).openScreen();
-      case "Tasks" -> new TaskOverviewScreen(ancestors).openScreen();
       case "Stories" -> new StoryOverviewScreen(ancestors).openScreen();
       case "Themes" -> new ThemeOverviewScreen(ancestors).openScreen();
-      case "Actions" -> new ActionOverviewScreen(ancestors).openScreen();
       default -> {}
     }
   }

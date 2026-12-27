@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.editor;
 
-import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
 import java.util.Locale;
@@ -59,12 +58,8 @@ final class ActionSummary {
   }
 
   private static String condition(String conditionJson) {
-    ConditionEditorSpecs.Kind kind = ConditionEditorSpecs.kindOf(conditionJson);
-    JsonObject json = ConditionEditorSpecs.parse(conditionJson);
-    ConditionEditorSpecs.Spec spec = ConditionEditorSpecs.get(kind);
-    if (kind == ConditionEditorSpecs.Kind.NONE || spec == null || json == null) {
-      return "if custom";
-    }
-    return "if " + spec.summary().apply(json);
+    ConditionEditorSpecs.Spec spec =
+        ConditionEditorSpecs.get(ConditionEditorSpecs.kindOf(conditionJson));
+    return "if " + spec.summary().apply(ConditionEditorSpecs.parse(conditionJson));
   }
 }

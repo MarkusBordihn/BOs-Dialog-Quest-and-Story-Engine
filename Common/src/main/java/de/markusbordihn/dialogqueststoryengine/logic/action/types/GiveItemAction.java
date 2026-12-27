@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
@@ -73,10 +74,10 @@ public record GiveItemAction(ResourceLocation itemId, int count) implements Acti
       return Action.NOOP;
     }
 
-    int count = 1;
-    if (jsonObject.has("count") && jsonObject.get("count").isJsonPrimitive()) {
-      count = Math.max(1, jsonObject.get("count").getAsInt());
-    }
+    int count =
+        OptionalFieldReader.positiveInteger(
+                jsonObject, "count", "count", contentType, contentId, filePath, issues)
+            .orElse(1);
 
     return new GiveItemAction(itemId, count);
   }

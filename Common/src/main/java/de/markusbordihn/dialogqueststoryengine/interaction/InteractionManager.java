@@ -25,6 +25,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionSourc
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionStore;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.interaction.trigger.ContentTriggerIndex;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -37,8 +38,8 @@ public final class InteractionManager {
 
   private InteractionManager() {}
 
-  public static void registerDatapackInteraction(InteractionEntry entry) {
-    DATAPACK_STORE.register(entry);
+  public static void replaceDatapackInteractions(Collection<InteractionEntry> entries) {
+    DATAPACK_STORE.replaceAll(entries);
   }
 
   public static void registerApiInteraction(InteractionEntry entry) {
@@ -82,13 +83,8 @@ public final class InteractionManager {
         || API_STORE.hasStepOnInteractions();
   }
 
-  public static void clearDatapackInteractions() {
-    DATAPACK_STORE.clearAll();
-  }
-
   public static void onServerStopping() {
     DATAPACK_STORE.clearAll();
-    API_STORE.clearAll();
     ContentTriggerIndex.clear();
   }
 }

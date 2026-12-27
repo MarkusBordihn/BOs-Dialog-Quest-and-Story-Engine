@@ -25,7 +25,6 @@ import de.markusbordihn.dialogqueststoryengine.content.AbstractJsonContentLoader
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
-import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 
@@ -51,7 +50,6 @@ public class MarkerContentLoader extends AbstractJsonContentLoader<MarkerDefinit
   @Override
   protected void commit(Map<ResourceLocation, MarkerDefinition> loaded) {
     MarkerContentRegistry.replaceAll(loaded);
-    MarkerSync.markAllDirty();
   }
 
   @Override

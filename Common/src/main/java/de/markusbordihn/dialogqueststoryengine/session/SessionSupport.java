@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -61,6 +63,13 @@ final class SessionSupport {
 
   static void reject(ServerPlayer player, UUID sessionId, SessionRejectionReason reason) {
     NetworkHandlerManager.sendToPlayer(player, new SessionRejectedPacket(sessionId, reason));
+  }
+
+  static void warnOperator(ServerPlayer player, String reason) {
+    if (player.hasPermissions(2)) {
+      player.sendSystemMessage(
+          Component.literal("⚠ " + reason).withStyle(ChatFormatting.YELLOW));
+    }
   }
 
   static void recordTrace(

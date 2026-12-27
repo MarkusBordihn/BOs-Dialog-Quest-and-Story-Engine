@@ -47,11 +47,14 @@ public final class NarrativeMetadataParser {
       ResourceLocation id,
       String filePath,
       List<ContentIssue> issues) {
-    if (!parent.has(FIELD_NARRATIVE) || !parent.get(FIELD_NARRATIVE).isJsonObject()) {
+    Optional<JsonObject> narrativeJson =
+        OptionalFieldReader.object(
+            parent, FIELD_NARRATIVE, FIELD_NARRATIVE, contentType, id, filePath, issues);
+    if (narrativeJson.isEmpty()) {
       return NarrativeMetadata.EMPTY;
     }
 
-    JsonObject narrative = parent.getAsJsonObject(FIELD_NARRATIVE);
+    JsonObject narrative = narrativeJson.get();
     String path = FIELD_NARRATIVE + ".";
     Optional<ResourceLocation> arc =
         OptionalFieldReader.resourceLocation(

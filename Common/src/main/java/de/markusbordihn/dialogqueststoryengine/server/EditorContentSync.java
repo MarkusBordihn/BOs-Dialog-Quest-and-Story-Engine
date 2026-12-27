@@ -24,9 +24,11 @@ import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistr
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.editor.DialogSummary;
 import de.markusbordihn.dialogqueststoryengine.data.editor.QuestSummary;
+import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.EditorContentMessage;
+import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
@@ -54,6 +56,15 @@ public final class EditorContentSync {
             .toList();
     for (EditorContentMessage message :
         EditorContentMessage.paged(dialogs, quests, interactiveStories)) {
+      NetworkHandlerManager.sendToPlayer(player, message);
+    }
+    sendInteractions(player);
+  }
+
+  public static void sendInteractions(ServerPlayer player) {
+    for (SyncInteractionDataMessage message :
+        SyncInteractionDataMessage.paged(
+            InteractionSavedData.get(player.server).getAllEntries())) {
       NetworkHandlerManager.sendToPlayer(player, message);
     }
   }

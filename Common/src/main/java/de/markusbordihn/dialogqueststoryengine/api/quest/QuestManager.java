@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.api.quest;
 
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.quest.reward.RewardClaimService;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestChangeResult;
@@ -77,6 +78,14 @@ public final class QuestManager {
     return QuestService.progressStep(questOwnerId, questId, stepId, amount);
   }
 
+  public static Optional<QuestChangeResult> reset(ServerPlayer player, ResourceLocation questId) {
+    return QuestService.resetQuest(player.getUUID(), questId);
+  }
+
+  public static Optional<QuestChangeResult> reset(UUID questOwnerId, ResourceLocation questId) {
+    return QuestService.resetQuest(questOwnerId, questId);
+  }
+
   public static Optional<QuestProgress> questProgress(
       UUID questOwnerId, ResourceLocation questId) {
     return PlayerStateService.get(questOwnerId)
@@ -101,11 +110,8 @@ public final class QuestManager {
     QuestTrackingService.handleTrackRequest(player, Optional.empty());
   }
 
-  public static void claimRewards(ServerPlayer player, ResourceLocation questId) {
-    QuestProgress progress =
-        PlayerStateService.get(player.getUUID()).map(state -> state.getQuest(questId)).orElse(null);
-    if (progress != null) {
-      RewardClaimService.claim(player, questId, progress.revision());
-    }
+  public static Optional<QuestRewardClaimReason> claimRewards(
+      ServerPlayer player, ResourceLocation questId) {
+    return RewardClaimService.claim(player, questId);
   }
 }

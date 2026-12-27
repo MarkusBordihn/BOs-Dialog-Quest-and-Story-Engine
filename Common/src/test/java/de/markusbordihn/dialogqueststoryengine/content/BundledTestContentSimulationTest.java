@@ -31,7 +31,6 @@ import de.markusbordihn.dialogqueststoryengine.core.ModBootstrap;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
-import de.markusbordihn.dialogqueststoryengine.gametest.QuestRegistryTestSupport;
 import de.markusbordihn.dialogqueststoryengine.quest.simulation.QuestChainSimulator;
 import de.markusbordihn.dialogqueststoryengine.quest.simulation.QuestChainSimulator.QuestOutcome;
 import de.markusbordihn.dialogqueststoryengine.quest.simulation.QuestChainSimulator.QuestSimulationResult;
@@ -42,13 +41,11 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import net.minecraft.resources.ResourceLocation;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,18 +55,9 @@ class BundledTestContentSimulationTest {
 
   private static final String TEST_NAMESPACE = "dqse_test";
 
-  private Map<ResourceLocation, QuestDefinition> registrySnapshot;
-
   @BeforeAll
   static void registerBuiltins() {
     ModBootstrap.initialize();
-  }
-
-  @AfterEach
-  void restoreRegistry() {
-    if (this.registrySnapshot != null) {
-      QuestRegistryTestSupport.restore(this.registrySnapshot);
-    }
   }
 
   private static JsonObject load(String classpathPath) {
@@ -134,13 +122,8 @@ class BundledTestContentSimulationTest {
 
   @Test
   void allBundledTestQuestsAreCompletable() {
-    List<QuestDefinition> quests = loadQuests();
-    Map<ResourceLocation, QuestDefinition> questsById = new LinkedHashMap<>();
-    quests.forEach(definition -> questsById.put(definition.id(), definition));
-    this.registrySnapshot = QuestRegistryTestSupport.install(questsById);
-
     Map<ResourceLocation, QuestSimulationResult> results =
-        QuestChainSimulator.simulate(quests, loadDialogs(), loadInteractions());
+        QuestChainSimulator.simulate(loadQuests(), loadDialogs(), loadInteractions(), List.of());
 
     for (Map.Entry<ResourceLocation, QuestSimulationResult> resultEntry : results.entrySet()) {
       assertEquals(

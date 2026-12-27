@@ -36,7 +36,7 @@ public final class ActionEditorSpecs {
         ActionType.OPEN_STORY,
         new Spec(
             EditorField.reference("field.story_id", ReferenceSource.STORY),
-            EditorField.text("field.theme_override", "(optional)", 200),
+            EditorField.optionalText("field.theme_override", "(optional)", 200),
             (value1, value2) -> {
               ResourceLocation storyId = EditorInput.parseId(value1);
               return storyId == null
@@ -138,7 +138,7 @@ public final class ActionEditorSpecs {
         ActionType.GIVE_ITEM,
         new Spec(
             EditorField.reference("field.item_id", ReferenceSource.ITEM),
-            EditorField.text("field.count", "1", 8),
+            EditorField.optionalText("field.count", "1", 8),
             (value1, value2) -> {
               ResourceLocation itemId = EditorInput.parseId(value1);
               return itemId == null
@@ -184,7 +184,7 @@ public final class ActionEditorSpecs {
         ActionType.SEND_MESSAGE,
         new Spec(
             EditorField.text("field.message", "Hello there!", 256),
-            EditorField.text("field.speaker", "(blank=system, @entity, name)", 128),
+            EditorField.optionalText("field.speaker", "(blank=system, @entity, name)", 128),
             (value1, value2) ->
                 value1.isBlank() ? null : ActionDataEntry.sendMessage(value1.trim(), value2.trim()),
             ActionDataEntry::message,

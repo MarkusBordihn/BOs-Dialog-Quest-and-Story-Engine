@@ -45,17 +45,17 @@ public record QuestDeltaPacket(
   public static QuestDeltaPacket create(FriendlyByteBuf buffer) {
     ResourceLocation questId = buffer.readResourceLocation();
     QuestState questState = buffer.readEnum(QuestState.class);
-    int stepCount = buffer.readInt();
+    int stepCount = buffer.readVarInt();
     Map<String, StepProgress> changedSteps = new LinkedHashMap<>(stepCount);
     for (int i = 0; i < stepCount; i++) {
       String stepId = buffer.readUtf();
       StepState stepState = buffer.readEnum(StepState.class);
-      int progress = buffer.readInt();
-      int required = buffer.readInt();
+      int progress = buffer.readVarInt();
+      int required = buffer.readVarInt();
       changedSteps.put(stepId, new StepProgress(stepState, progress, required));
     }
     RewardClaimState rewardClaimState = buffer.readEnum(RewardClaimState.class);
-    int revision = buffer.readInt();
+    int revision = buffer.readVarInt();
 
     return new QuestDeltaPacket(questId, questState, changedSteps, rewardClaimState, revision);
   }
@@ -64,16 +64,16 @@ public record QuestDeltaPacket(
   public void write(FriendlyByteBuf buffer) {
     buffer.writeResourceLocation(this.questId);
     buffer.writeEnum(this.questState);
-    buffer.writeInt(this.changedSteps.size());
+    buffer.writeVarInt(this.changedSteps.size());
     this.changedSteps.forEach(
         (stepId, stepProgress) -> {
           buffer.writeUtf(stepId);
           buffer.writeEnum(stepProgress.state());
-          buffer.writeInt(stepProgress.progress());
-          buffer.writeInt(stepProgress.required());
+          buffer.writeVarInt(stepProgress.progress());
+          buffer.writeVarInt(stepProgress.required());
         });
     buffer.writeEnum(this.rewardClaimState);
-    buffer.writeInt(this.revision);
+    buffer.writeVarInt(this.revision);
   }
 
   @Override

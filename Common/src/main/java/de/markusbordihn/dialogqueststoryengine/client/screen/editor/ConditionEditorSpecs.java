@@ -40,6 +40,10 @@ public final class ConditionEditorSpecs {
         new Spec(null, null, (value1, value2) -> "", json -> "", json -> "", json -> ""));
 
     SPECS.put(
+        Kind.CUSTOM,
+        new Spec(null, null, (value1, value2) -> "", json -> "", json -> "", json -> "custom"));
+
+    SPECS.put(
         Kind.FACT_EQUALS,
         new Spec(
             EditorField.id("field.fact_id", "dqse:my_fact"),
@@ -66,7 +70,7 @@ public final class ConditionEditorSpecs {
         Kind.HAS_ITEM,
         new Spec(
             EditorField.reference("field.item_id", ReferenceSource.ITEM),
-            EditorField.text("field.count", "1", 8),
+            EditorField.optionalText("field.count", "1", 8),
             (item, count) -> {
               ResourceLocation itemId = EditorInput.parseId(item);
               if (itemId == null) {
@@ -78,11 +82,8 @@ public final class ConditionEditorSpecs {
               return json.toString();
             },
             json -> stringValue(json, "item"),
-            json -> json.has("count") ? String.valueOf(json.get("count").getAsInt()) : "1",
-            json ->
-                stringValue(json, "item")
-                    + " x"
-                    + (json.has("count") ? json.get("count").getAsInt() : 1)));
+            json -> stringValue(json, "count"),
+            json -> stringValue(json, "item") + " x" + stringValue(json, "count")));
 
     SPECS.put(Kind.QUEST_COMPLETED, questState("completed"));
     SPECS.put(Kind.QUEST_ACTIVE, questState("active"));
@@ -113,22 +114,30 @@ public final class ConditionEditorSpecs {
   }
 
   public static Kind kindOf(String conditionJson) {
-    JsonObject json = parse(conditionJson);
-    if (json == null || !json.has(TYPE) || !json.get(TYPE).isJsonPrimitive()) {
+    if (conditionJson == null || conditionJson.isBlank()) {
       return Kind.NONE;
     }
 
-    return switch (json.get(TYPE).getAsString()) {
-      case "dqse:fact_equals" -> Kind.FACT_EQUALS;
-      case "dqse:fact_exists" -> Kind.FACT_EXISTS;
-      case "dqse:has_item" -> Kind.HAS_ITEM;
-      case "dqse:story_read" -> Kind.STORY_READ;
-      case "dqse:quest_state" ->
-          "completed".equalsIgnoreCase(stringValue(json, "state"))
-              ? Kind.QUEST_COMPLETED
-              : Kind.QUEST_ACTIVE;
-      default -> Kind.NONE;
-    };
+    JsonObject json = parse(conditionJson);
+    Kind kind =
+        switch (stringValue(json, TYPE)) {
+          case "dqse:fact_equals" -> Kind.FACT_EQUALS;
+          case "dqse:fact_exists" -> Kind.FACT_EXISTS;
+          case "dqse:has_item" -> Kind.HAS_ITEM;
+          case "dqse:story_read" -> Kind.STORY_READ;
+          case "dqse:quest_state" ->
+              "completed".equals(stringValue(json, "state"))
+                  ? Kind.QUEST_COMPLETED
+                  : Kind.QUEST_ACTIVE;
+          default -> Kind.CUSTOM;
+        };
+    return isKeptByFieldsOf(kind, json) ? kind : Kind.CUSTOM;
+  }
+
+  private static boolean isKeptByFieldsOf(Kind kind, JsonObject json) {
+    Spec spec = get(kind);
+    String rebuiltJson = spec.build().apply(spec.read1().apply(json), spec.read2().apply(json));
+    return json != null && json.equals(parse(rebuiltJson));
   }
 
   public static JsonObject parse(String conditionJson) {
@@ -209,7 +218,8 @@ public final class ConditionEditorSpecs {
     HAS_ITEM("condition.has_item"),
     QUEST_COMPLETED("condition.quest_completed"),
     QUEST_ACTIVE("condition.quest_active"),
-    STORY_READ("condition.story_read");
+    STORY_READ("condition.story_read"),
+    CUSTOM("condition.custom");
 
     private final String labelKey;
 

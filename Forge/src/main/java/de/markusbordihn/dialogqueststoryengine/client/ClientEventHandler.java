@@ -32,7 +32,7 @@ public class ClientEventHandler {
     if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
       InteractionHighlightRenderer.renderHighlights(event.getPoseStack(), event.getCamera());
       MarkerRenderer.renderMarkers(
-          event.getPoseStack(), event.getCamera(), event.getPartialTick());
+          event.getPoseStack(), event.getCamera(), event.getFrustum(), event.getPartialTick());
     }
   }
 }

@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerAppearance;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerStatusText;
 import java.util.List;
@@ -71,18 +72,56 @@ final class MarkerStyleParser {
     }
 
     JsonObject appearanceJson = jsonObject.getAsJsonObject(FIELD_APPEARANCE);
-    float offsetX = MarkerAppearance.DEFAULT.offsetX();
-    float offsetY = MarkerAppearance.DEFAULT.offsetY();
-    float offsetZ = MarkerAppearance.DEFAULT.offsetZ();
-    if (appearanceJson.has(FIELD_OFFSET) && appearanceJson.get(FIELD_OFFSET).isJsonObject()) {
-      JsonObject offsetJson = appearanceJson.getAsJsonObject(FIELD_OFFSET);
-      offsetX = readFloat(offsetJson, FIELD_POS_X, offsetX);
-      offsetY = readFloat(offsetJson, FIELD_POS_Y, offsetY);
-      offsetZ = readFloat(offsetJson, FIELD_POS_Z, offsetZ);
-    }
-
-    float scale = readFloat(appearanceJson, FIELD_SCALE, MarkerAppearance.DEFAULT.scale());
-    float alpha = readFloat(appearanceJson, FIELD_ALPHA, MarkerAppearance.CLIENT_DEFAULT_ALPHA);
+    String offsetPath = FIELD_APPEARANCE + "." + FIELD_OFFSET;
+    JsonObject offsetJson =
+        OptionalFieldReader.object(
+                appearanceJson, FIELD_OFFSET, offsetPath, ContentType.MARKER, id, filePath, issues)
+            .orElseGet(JsonObject::new);
+    float offsetX =
+        readFloat(
+            offsetJson,
+            FIELD_POS_X,
+            offsetPath,
+            MarkerAppearance.DEFAULT.offsetX(),
+            id,
+            filePath,
+            issues);
+    float offsetY =
+        readFloat(
+            offsetJson,
+            FIELD_POS_Y,
+            offsetPath,
+            MarkerAppearance.DEFAULT.offsetY(),
+            id,
+            filePath,
+            issues);
+    float offsetZ =
+        readFloat(
+            offsetJson,
+            FIELD_POS_Z,
+            offsetPath,
+            MarkerAppearance.DEFAULT.offsetZ(),
+            id,
+            filePath,
+            issues);
+    float scale =
+        readFloat(
+            appearanceJson,
+            FIELD_SCALE,
+            FIELD_APPEARANCE,
+            MarkerAppearance.DEFAULT.scale(),
+            id,
+            filePath,
+            issues);
+    float alpha =
+        readFloat(
+            appearanceJson,
+            FIELD_ALPHA,
+            FIELD_APPEARANCE,
+            MarkerAppearance.CLIENT_DEFAULT_ALPHA,
+            id,
+            filePath,
+            issues);
     if (appearanceJson.has(FIELD_ALPHA) && (alpha < 0.0f || alpha > 1.0f)) {
       issues.add(
           ContentIssue.of(
@@ -112,9 +151,19 @@ final class MarkerStyleParser {
     }
 
     boolean billboard =
-        readBoolean(appearanceJson, FIELD_BILLBOARD, MarkerAppearance.DEFAULT.billboard());
-    boolean spin = readBoolean(appearanceJson, FIELD_SPIN, MarkerAppearance.DEFAULT.spin());
-    boolean bob = readBoolean(appearanceJson, FIELD_BOB, MarkerAppearance.DEFAULT.bob());
+        readBoolean(
+            appearanceJson,
+            FIELD_BILLBOARD,
+            MarkerAppearance.DEFAULT.billboard(),
+            id,
+            filePath,
+            issues);
+    boolean spin =
+        readBoolean(
+            appearanceJson, FIELD_SPIN, MarkerAppearance.DEFAULT.spin(), id, filePath, issues);
+    boolean bob =
+        readBoolean(
+            appearanceJson, FIELD_BOB, MarkerAppearance.DEFAULT.bob(), id, filePath, issues);
 
     return new MarkerAppearance(
         offsetX, offsetY, offsetZ, scale, alpha, tintColor, billboard, spin, bob);
@@ -156,29 +205,28 @@ final class MarkerStyleParser {
             ? statusJson.get(FIELD_STATUS_TEXT).getAsString()
             : statusJson.get(FIELD_STATUS_TEXT_KEY).getAsString();
 
-    Optional<ResourceLocation> questId = Optional.empty();
-    if (statusJson.has(FIELD_STATUS_QUEST)
-        && statusJson.get(FIELD_STATUS_QUEST).isJsonPrimitive()) {
-      ResourceLocation parsedQuestId =
-          ResourceLocation.tryParse(statusJson.get(FIELD_STATUS_QUEST).getAsString());
-      if (parsedQuestId == null) {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.INVALID_RESOURCE_LOCATION,
-                ContentType.MARKER,
-                id,
-                filePath,
-                FIELD_STATUS + "." + FIELD_STATUS_QUEST,
-                Map.of("value", statusJson.get(FIELD_STATUS_QUEST).getAsString())));
-        return null;
-      }
-      questId = Optional.of(parsedQuestId);
+    Optional<ResourceLocation> questId =
+        OptionalFieldReader.resourceLocation(
+            statusJson,
+            FIELD_STATUS_QUEST,
+            FIELD_STATUS + "." + FIELD_STATUS_QUEST,
+            ContentType.MARKER,
+            id,
+            filePath,
+            issues);
+    if (statusJson.has(FIELD_STATUS_QUEST) && questId.isEmpty()) {
+      return null;
     }
 
     Optional<String> stepId =
-        statusJson.has(FIELD_STATUS_STEP) && statusJson.get(FIELD_STATUS_STEP).isJsonPrimitive()
-            ? Optional.of(statusJson.get(FIELD_STATUS_STEP).getAsString())
-            : Optional.empty();
+        OptionalFieldReader.string(
+            statusJson,
+            FIELD_STATUS_STEP,
+            FIELD_STATUS + "." + FIELD_STATUS_STEP,
+            ContentType.MARKER,
+            id,
+            filePath,
+            issues);
 
     int color = MarkerStatusText.CLIENT_DEFAULT_COLOR;
     if (statusJson.has(FIELD_STATUS_COLOR)) {
@@ -226,25 +274,40 @@ final class MarkerStyleParser {
     return null;
   }
 
-  private static float readFloat(JsonObject jsonObject, String field, float defaultValue) {
-    if (!jsonObject.has(field) || !jsonObject.get(field).isJsonPrimitive()) {
-      return defaultValue;
-    }
-
-    try {
-      return jsonObject.get(field).getAsFloat();
-    } catch (Exception e) {
-      return defaultValue;
-    }
+  private static float readFloat(
+      JsonObject jsonObject,
+      String field,
+      String parentPath,
+      float defaultValue,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    return OptionalFieldReader.decimal(
+        jsonObject,
+        field,
+        parentPath + "." + field,
+        defaultValue,
+        ContentType.MARKER,
+        id,
+        filePath,
+        issues);
   }
 
-  private static boolean readBoolean(JsonObject jsonObject, String field, boolean defaultValue) {
-    if (!jsonObject.has(field)
-        || !jsonObject.get(field).isJsonPrimitive()
-        || !jsonObject.get(field).getAsJsonPrimitive().isBoolean()) {
-      return defaultValue;
-    }
-
-    return jsonObject.get(field).getAsBoolean();
+  private static boolean readBoolean(
+      JsonObject appearanceJson,
+      String field,
+      boolean defaultValue,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
+    return OptionalFieldReader.booleanValue(
+        appearanceJson,
+        field,
+        FIELD_APPEARANCE + "." + field,
+        defaultValue,
+        ContentType.MARKER,
+        id,
+        filePath,
+        issues);
   }
 }

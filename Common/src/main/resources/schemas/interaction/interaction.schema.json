@@ -4,7 +4,7 @@
   "title": "Dialog, Quest and Story Engine Interaction Definition",
   "type": "object",
   "required": ["schema", "event"],
-  "additionalProperties": false,
+  "additionalProperties": false, "patternProperties": {"^[_$]": {}},
   "properties": {
     "$schema": {"type": "string"},
     "schema": {"type": "integer", "const": 1},
@@ -23,7 +23,7 @@
     "binding": {
       "type": "object",
       "required": ["kind"],
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "kind": {
           "type": "string",
@@ -43,13 +43,13 @@
     },
     "once": {"type": "boolean"},
     "conditions": {"$ref": "#/definitions/conditions"},
-    "actions": {"type": "array", "items": {"type": "object"}},
+    "actions": {"type": "array", "items": {"$ref": "#/definitions/action"}},
     "dialogs": {
       "type": "array",
       "items": {
         "type": "object",
         "required": ["dialog"],
-        "additionalProperties": false,
+        "additionalProperties": false, "patternProperties": {"^[_$]": {}},
         "properties": {
           "dialog": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
           "priority": {"type": "integer", "default": 0},
@@ -59,6 +59,141 @@
     }
   },
   "definitions": {
+    "action": {
+      "type": "object",
+      "properties": {
+        "type": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"}
+      },
+      "anyOf": [
+        {"required": ["type"]},
+        {"required": ["item"], "propertyNames": {"pattern": "^([_$].*|item|count)$"}},
+        {"required": ["dialog"], "propertyNames": {"pattern": "^([_$].*|dialog)$"}},
+        {"required": ["message"], "propertyNames": {"pattern": "^([_$].*|message|speaker)$"}},
+        {
+          "required": ["command"],
+          "propertyNames": {"pattern": "^([_$].*|command|permission_level|permission)$"}
+        },
+        {
+          "required": ["function"],
+          "propertyNames": {"pattern": "^([_$].*|function|permission_level|permission)$"}
+        }
+      ],
+      "allOf": [
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:set_fact"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact|value)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:remove_fact"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:start_quest"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:complete_quest"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fail_quest"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest)$"}}
+        },
+        {
+          "if": {
+            "required": ["type"], "properties": {"type": {"const": "dqse:advance_quest_step"}}
+          },
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|quest|step|amount)$"},
+            "properties": {"amount": {"type": "integer", "minimum": 1}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:unlock_story"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:mark_story_read"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:open_story"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:open_dialog"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|dialog)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:give_item"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|item|count)$"},
+            "properties": {"count": {"type": "integer", "minimum": 1}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:give_experience"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|amount)$"},
+            "properties": {"amount": {"type": "integer", "minimum": 1}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:run_function"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|function|permission_level|permission)$"},
+            "properties": {
+              "permission_level": {"type": "integer", "minimum": 0, "maximum": 4},
+              "permission": {"type": "integer", "minimum": 0, "maximum": 4}
+            }
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:run_command"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|command|permission_level|permission)$"},
+            "properties": {
+              "permission_level": {"type": "integer", "minimum": 0, "maximum": 4},
+              "permission": {"type": "integer", "minimum": 0, "maximum": 4}
+            }
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:send_message"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|message|speaker)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:display_title"}}},
+          "then": {
+            "propertyNames": {
+              "pattern": "^([_$].*|type|title|title_key|subtitle|subtitle_key|mode|times)$"
+            },
+            "properties": {
+              "mode": {"type": "string", "enum": ["title", "actionbar"]},
+              "times": {
+                "type": "object",
+                "additionalProperties": false, "patternProperties": {"^[_$]": {}},
+                "properties": {
+                  "fade_in": {"type": "integer", "minimum": 0},
+                  "stay": {"type": "integer", "minimum": 0},
+                  "fade_out": {"type": "integer", "minimum": 0}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:close_session"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type)$"}}
+        }
+      ]
+    },
     "conditions": {
       "oneOf": [
         {"type": "array", "items": {"$ref": "#/definitions/condition"}},
@@ -67,10 +202,95 @@
     },
     "condition": {
       "type": "object",
-      "anyOf": [
-        {"required": ["all"]},
-        {"required": ["any"]},
-        {"required": ["type"]}
+      "oneOf": [
+        {"required": ["all"], "propertyNames": {"pattern": "^([_$].*|all)$"}},
+        {"required": ["any"], "propertyNames": {"pattern": "^([_$].*|any)$"}},
+        {"required": ["type"], "not": {"anyOf": [{"required": ["all"]}, {"required": ["any"]}]}}
+      ],
+      "allOf": [
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fact_equals"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact|value)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fact_exists"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:fact_compare"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|scope|fact|operator|value)$"},
+            "properties": {"scope": {"enum": ["player"]}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:quest_state"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest|state)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:quest_step_state"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|quest|step|state)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:story_unlocked"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:story_read"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|story)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:has_item"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|item|count)$"},
+            "properties": {"count": {"type": "integer", "minimum": 1}}
+          }
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:permission_level"}}},
+          "then": {
+            "propertyNames": {"pattern": "^([_$].*|type|level)$"},
+            "properties": {"level": {"type": "integer", "minimum": 0, "maximum": 4}}
+          }
+        },
+        {
+          "if": {
+            "required": ["type"], "properties": {"type": {"const": "dqse:dialog_node_visited"}}
+          },
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|dialog|node|visited)$"}}
+        },
+        {
+          "if": {
+            "required": ["type"], "properties": {"type": {"const": "dqse:dialog_choice_selected"}}
+          },
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|dialog|node|choice|selected)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:time_of_day"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|time|from|until)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:weather"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|weather)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:advancement"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|advancement|granted)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:xp_level"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|min|max)$"}}
+        },
+        {
+          "if": {"required": ["type"], "properties": {"type": {"const": "dqse:item_in_hand"}}},
+          "then": {"propertyNames": {"pattern": "^([_$].*|type|item|hand)$"}}
+        }
       ],
       "properties": {
         "all": {"type": "array", "items": {"$ref": "#/definitions/condition"}},
@@ -102,7 +322,7 @@
     "blockPosition": {
       "type": "object",
       "required": ["x", "y", "z"],
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "x": {"type": "integer"},
         "y": {"type": "integer"},

@@ -196,13 +196,14 @@ abstract class ClientTestBase {
         .comparison();
   }
 
-  static CaptureComparison changesInUpperHalfSince(String baselineFrame) {
+  static CaptureComparison changesAboveEntitySince(String baselineFrame) {
     CaptureComparison fullFrame = changesSince(baselineFrame);
+    int thirdOfWidth = (int) fullFrame.spaceWidth() / 3;
     return client
         .compare(
             baselineFrame,
             RENDER_COMPARE.withRegion(
-                0, 0, (int) fullFrame.spaceWidth(), (int) fullFrame.spaceHeight() / 2))
+                thirdOfWidth, 0, thirdOfWidth, (int) fullFrame.spaceHeight() * 2 / 5))
         .comparison();
   }
 

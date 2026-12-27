@@ -25,11 +25,13 @@ import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgress;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public record QuestStateCondition(ResourceLocation questId, QuestState expectedState)
@@ -81,6 +83,11 @@ public record QuestStateCondition(ResourceLocation questId, QuestState expectedS
     }
 
     return new QuestStateCondition(questId, expectedState);
+  }
+
+  @Override
+  public Set<StateDependency> dependencies() {
+    return Set.of(new StateDependency.Quest(this.questId));
   }
 
   @Override

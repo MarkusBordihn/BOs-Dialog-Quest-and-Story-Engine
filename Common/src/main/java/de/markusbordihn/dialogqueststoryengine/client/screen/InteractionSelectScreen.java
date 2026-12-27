@@ -19,6 +19,9 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen;
 
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionClientData;
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionTypeLabel;
+import de.markusbordihn.dialogqueststoryengine.client.interaction.SelectableInteractionTypes;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
@@ -27,67 +30,28 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Scale
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextButton;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
-import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import java.util.List;
-import java.util.UUID;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 public class InteractionSelectScreen extends BaseScreen {
 
-  private final List<InteractionEntry> entries;
-  private final UUID targetId;
-  private final TargetKind targetKind;
-  private final ResourceLocation dimension;
-  private final BlockPos blockPos;
+  private final InteractionEntry template;
   private final String targetLabel;
+  private List<InteractionEntry> entries = List.of();
+  private int shownRevision;
 
   public InteractionSelectScreen(
-      List<InteractionEntry> entries,
-      UUID targetId,
-      TargetKind targetKind,
-      ResourceLocation dimension,
-      BlockPos blockPos,
-      List<BreadcrumbBar.Segment> ancestors) {
-    this.entries = entries;
-    this.targetId = targetId;
-    this.targetKind = targetKind;
-    this.dimension = dimension;
-    this.blockPos = blockPos;
-    this.targetLabel =
-        blockPos != null
-            ? targetKind.name() + " (" + blockPos.toShortString() + ")"
-            : targetKind.name();
-    this.setBreadcrumb(ancestors, this.targetLabel);
+      InteractionEntry template, List<BreadcrumbBar.Segment> ancestors, String targetLabel) {
+    this.template = template;
+    this.targetLabel = targetLabel;
+    this.setBreadcrumb(ancestors, targetLabel);
   }
 
   private static String nameOf(InteractionEntry entry) {
     String label = entry.label().isEmpty() ? "(no label)" : entry.label();
-    return entry.interactionType().name() + " - " + label;
-  }
-
-  public static void openWithEntries(
-      List<InteractionEntry> entries,
-      UUID targetId,
-      TargetKind targetKind,
-      ResourceLocation dimension,
-      BlockPos blockPos,
-      List<BreadcrumbBar.Segment> ancestors) {
-    Minecraft minecraft = Minecraft.getInstance();
-    minecraft.execute(
-        () -> {
-          if (minecraft.screen instanceof BaseScreen.ScreenWrapper) {
-            return;
-          }
-          InteractionSelectScreen screen =
-              new InteractionSelectScreen(
-                  entries, targetId, targetKind, dimension, blockPos, ancestors);
-          screen.openScreen();
-        });
+    return InteractionTypeLabel.of(entry.interactionType()) + " - " + label;
   }
 
   @Override
@@ -97,6 +61,20 @@ public class InteractionSelectScreen extends BaseScreen {
 
   @Override
   public void onScreenInit(int screenWidth, int screenHeight) {
+    this.showEntries();
+  }
+
+  @Override
+  public void tick() {
+    super.tick();
+    if (this.shownRevision != InteractionClientData.revision()) {
+      this.showEntries();
+    }
+  }
+
+  private void showEntries() {
+    this.shownRevision = InteractionClientData.revision();
+    this.entries = InteractionClientData.getEntries(this.template.targetId());
     this.setSizeCentered(260, Math.min(this.entries.size() * 22 + 70, 220));
     this.refreshWidgets();
   }
@@ -104,42 +82,35 @@ public class InteractionSelectScreen extends BaseScreen {
   @Override
   protected void addWidgets() {
     int innerWidth = this.getInnerWidth();
-    int row = 0;
-
     int listHeight = this.getInnerHeight() - 28;
-    ListPanel<InteractionEntry> listPanel = new ListPanel<>(0, row, innerWidth, listHeight);
+    ListPanel<InteractionEntry> listPanel = new ListPanel<>(0, 0, innerWidth, listHeight);
     listPanel.setEntryHeight(20);
     listPanel.setEntryRenderer(this::renderEntry);
     listPanel.setEntryName(InteractionSelectScreen::nameOf);
-    listPanel.setOnSelect(
-        entry -> {
-          List<BreadcrumbBar.Segment> childAncestors = this.buildChildAncestors(this.targetLabel);
-          InteractionConfigScreen configScreen =
-              new InteractionConfigScreen(entry, false, childAncestors);
-          configScreen.openScreen();
-        });
+    listPanel.setOnSelect(entry -> this.openConfig(entry, false));
     listPanel.setItems(this.entries);
     this.addWidget(listPanel);
-    row += listHeight + 4;
 
     int buttonWidth = 120;
-    this.addWidget(
+    TextButton newInteractionButton =
         new TextButton(
             (innerWidth - buttonWidth) / 2,
-            row,
+            listHeight + 4,
             buttonWidth,
             20,
             "button.new_interaction",
-            button -> {
-              InteractionEntry template =
-                  InteractionEntry.createTemplate(
-                      this.targetId, this.targetKind, this.blockPos, this.dimension);
-              List<BreadcrumbBar.Segment> childAncestors =
-                  this.buildChildAncestors(this.targetLabel);
-              InteractionConfigScreen configScreen =
-                  new InteractionConfigScreen(template, true, childAncestors);
-              configScreen.openScreen();
-            }));
+            button -> this.openConfig(this.template, true));
+    if (SelectableInteractionTypes.forNewEntry(this.template).isEmpty()) {
+      newInteractionButton.setActive(false);
+      newInteractionButton.setTooltip(
+          TextComponent.of("interaction.all_types_used").getString());
+    }
+    this.addWidget(newInteractionButton);
+  }
+
+  private void openConfig(InteractionEntry entry, boolean isNew) {
+    new InteractionConfigScreen(entry, isNew, this.buildChildAncestors(this.targetLabel))
+        .openScreen();
   }
 
   private void renderEntry(

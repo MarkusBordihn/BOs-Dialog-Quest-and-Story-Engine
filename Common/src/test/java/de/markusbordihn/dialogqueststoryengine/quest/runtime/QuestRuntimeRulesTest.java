@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.quest.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
@@ -38,7 +39,11 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinitio
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestPrerequisites;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
+import de.markusbordihn.dialogqueststoryengine.quest.step.types.CollectItemStepType;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
@@ -67,6 +72,7 @@ class QuestRuntimeRulesTest {
   private static final ResourceLocation RESTART_FALSE =
       new ResourceLocation("test", "restart_false");
   private static final ResourceLocation RESTART_TRUE = new ResourceLocation("test", "restart_true");
+  private static final ResourceLocation REPEATABLE = new ResourceLocation("test", "repeatable");
   private final List<QuestChangeResult> changes = new ArrayList<>();
   private PlayerState playerState;
 
@@ -88,6 +94,16 @@ class QuestRuntimeRulesTest {
       CompletionPolicy policy,
       QuestPrerequisites prerequisites,
       boolean restartAfterFailure) {
+    return quest(id, steps, policy, prerequisites, restartAfterFailure, ActionList.EMPTY);
+  }
+
+  private static QuestDefinition quest(
+      ResourceLocation id,
+      Map<String, RawQuestStep> steps,
+      CompletionPolicy policy,
+      QuestPrerequisites prerequisites,
+      boolean restartAfterFailure,
+      ActionList onComplete) {
     return new QuestDefinition(
         id,
         1,
@@ -95,7 +111,7 @@ class QuestRuntimeRulesTest {
         new DisplaySection(
             "title", "desc", Optional.empty(), Optional.empty(), Optional.empty(), 0),
         new LogicSection(Optional.empty(), prerequisites, steps, policy, restartAfterFailure),
-        ActionList.EMPTY,
+        onComplete,
         RewardSection.EMPTY);
   }
 
@@ -266,6 +282,46 @@ class QuestRuntimeRulesTest {
     QuestProgress restarted = this.playerState.getQuest(RESTART_TRUE);
     assertEquals(QuestState.ACTIVE, restarted.state());
     assertEquals(0, restarted.steps().get("only").progress());
+  }
+
+  @Test
+  void resetRemovesProgressTrackingAndCollectBaseline() {
+    QuestService.startQuest(PLAYER, CHAIN);
+    this.playerState.setFact(
+        FactScope.PLAYER, CollectItemStepType.baselineKey(CHAIN, "step_a"), FactValue.of(3L));
+
+    assertTrue(QuestService.resetQuest(PLAYER, CHAIN).isPresent());
+
+    assertFalse(this.playerState.hasQuest(CHAIN));
+    assertNull(this.playerState.trackedQuestId());
+    assertTrue(this.playerState.factsForScope(FactScope.PLAYER).isEmpty());
+    assertTrue(QuestService.resetQuest(PLAYER, CHAIN).isEmpty());
+  }
+
+  @Test
+  void resetByCompletionActionIsTheLastChange() {
+    ActionList resetOnComplete =
+        new ActionList(
+            List.of(context -> QuestService.resetQuest(context.playerState(), REPEATABLE)));
+    QuestTestFixtures.installDefinitions(
+        Map.of(
+            REPEATABLE,
+            quest(
+                REPEATABLE,
+                steps(step("only")),
+                CompletionPolicy.ALL_STEPS,
+                QuestPrerequisites.NONE,
+                true,
+                resetOnComplete)));
+    QuestService.startQuest(PLAYER, REPEATABLE);
+
+    QuestService.progressStep(
+        ActionContext.ofTest(this.playerState), REPEATABLE, "only", 1);
+
+    assertFalse(this.playerState.hasQuest(REPEATABLE));
+    assertEquals(
+        QuestState.NOT_STARTED,
+        this.changes.get(this.changes.size() - 1).questProgress().state());
   }
 
   @Test

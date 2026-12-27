@@ -21,10 +21,13 @@ package de.markusbordihn.dialogqueststoryengine.content.story;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import de.markusbordihn.dialogqueststoryengine.content.LocalIdCheck;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
 import de.markusbordihn.dialogqueststoryengine.data.json.JsonFieldReader;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryChoice;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
@@ -93,22 +96,25 @@ public final class InteractiveStoryContentParser {
       return ParseResult.failure(issues);
     }
 
-    ActionList onOpen = ActionList.EMPTY;
-    if (jsonObject.has(FIELD_ON_OPEN) && jsonObject.get(FIELD_ON_OPEN).isJsonArray()) {
-      onOpen =
-          ActionParser.parseList(
-              jsonObject.getAsJsonArray(FIELD_ON_OPEN),
-              ContentType.INTERACTIVE_STORY,
-              id,
-              filePath,
-              issues);
-    }
-
-    List<InteractiveStoryChoice> choices = List.of();
-    if (jsonObject.has(FIELD_CHOICES) && jsonObject.get(FIELD_CHOICES).isJsonArray()) {
-      choices = parseChoices(jsonObject.getAsJsonArray(FIELD_CHOICES), id, filePath, issues);
-    }
-
+    ActionList onOpen =
+        ActionParser.parseActionsField(
+            jsonObject,
+            FIELD_ON_OPEN,
+            FIELD_ON_OPEN,
+            ContentType.INTERACTIVE_STORY,
+            id,
+            filePath,
+            issues);
+    JsonArray choicesJson =
+        OptionalFieldReader.array(
+            jsonObject,
+            FIELD_CHOICES,
+            FIELD_CHOICES,
+            ContentType.INTERACTIVE_STORY,
+            id,
+            filePath,
+            issues);
+    List<InteractiveStoryChoice> choices = parseChoices(choicesJson, id, filePath, issues);
     return ParseResult.success(
         new InteractiveStoryDefinition(id, schema.get(), displayId, onOpen, choices), issues);
   }
@@ -143,23 +149,38 @@ public final class InteractiveStoryContentParser {
         continue;
       }
 
+      LocalIdCheck.reportInvalid(
+          choiceId.get(),
+          IssueSeverity.WARNING,
+          FIELD_CHOICES + "[" + i + "].id",
+          ContentType.INTERACTIVE_STORY,
+          id,
+          filePath,
+          issues);
       ConditionGroup conditions =
           ConditionParser.parseConditionsField(
               choiceJson, FIELD_CONDITIONS, ContentType.INTERACTIVE_STORY, id, filePath, issues);
 
       ActionList actions =
-          choiceJson.has(FIELD_ACTIONS) && choiceJson.get(FIELD_ACTIONS).isJsonArray()
-              ? ActionParser.parseList(
-                  choiceJson.getAsJsonArray(FIELD_ACTIONS),
-                  ContentType.INTERACTIVE_STORY,
-                  id,
-                  filePath,
-                  issues)
-              : ActionList.EMPTY;
+          ActionParser.parseActionsField(
+              choiceJson,
+              FIELD_ACTIONS,
+              FIELD_CHOICES + "[" + i + "]." + FIELD_ACTIONS,
+              ContentType.INTERACTIVE_STORY,
+              id,
+              filePath,
+              issues);
 
       choices.add(new InteractiveStoryChoice(choiceId.get(), labelKey.get(), conditions, actions));
     }
 
+    LocalIdCheck.reportDuplicates(
+        choices.stream().map(InteractiveStoryChoice::id).toList(),
+        FIELD_CHOICES,
+        ContentType.INTERACTIVE_STORY,
+        id,
+        filePath,
+        issues);
     return choices;
   }
 }

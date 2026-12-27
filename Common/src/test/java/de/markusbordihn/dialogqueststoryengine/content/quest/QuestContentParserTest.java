@@ -585,7 +585,7 @@ class QuestContentParserTest {
   }
 
   @Test
-  void invalidRequiresTypeIsIgnoredWithIssue() {
+  void invalidRequiresTypeRejectsTheQuest() {
     JsonObject input =
         this.json(
             """
@@ -606,10 +606,9 @@ class QuestContentParserTest {
 
     ParseResult<QuestDefinition> result = QuestContentParser.parse(TEST_ID, TEST_FILE, input);
 
-    assertTrue(result.isSuccess());
+    assertFalse(result.isSuccess());
     assertTrue(
         result.issues().stream().anyMatch(issue -> issue.code() == IssueCode.INVALID_FIELD_TYPE));
-    assertEquals(List.of(), result.value().get().logic().steps().get("step_1").requires());
   }
 
   private JsonObject questWithSteps(int stepCount) {

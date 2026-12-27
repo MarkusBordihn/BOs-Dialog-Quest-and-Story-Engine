@@ -28,6 +28,7 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Selec
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.SelectOption;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
 import java.util.Arrays;
+import java.util.List;
 
 final class ConditionEditorPanel extends Panel {
 
@@ -41,35 +42,59 @@ final class ConditionEditorPanel extends Panel {
   private final Runnable onChange;
   private final EditorFieldPanel fieldPanel;
   private ConditionEditorSpecs.Kind kind = ConditionEditorSpecs.Kind.NONE;
-  private String unsupportedCondition = "";
+  private String customCondition = "";
 
   ConditionEditorPanel(BaseScreen screen, Runnable onChange) {
     super(0, 0, 0, HEIGHT);
     this.screen = screen;
     this.onChange = onChange;
-    this.fieldPanel = new EditorFieldPanel(screen, HEIGHT - FIELDS_Y, null, onChange);
+    this.fieldPanel = new EditorFieldPanel(screen, HEIGHT - FIELDS_Y, onChange);
     this.fieldPanel.setPosition(0, FIELDS_Y);
     this.setPadding(0);
   }
 
   void load(String conditionJson) {
     this.kind = ConditionEditorSpecs.kindOf(conditionJson);
-    this.unsupportedCondition =
-        this.kind == ConditionEditorSpecs.Kind.NONE && conditionJson != null ? conditionJson : "";
-    ConditionEditorSpecs.Spec spec = ConditionEditorSpecs.get(this.kind);
-    JsonObject json = ConditionEditorSpecs.parse(conditionJson);
-    this.fieldPanel.showFields(
-        spec.field1(), spec.field2(), spec.read1().apply(json), spec.read2().apply(json));
+    this.customCondition = this.kind == ConditionEditorSpecs.Kind.CUSTOM ? conditionJson : "";
+    this.showFields(ConditionEditorSpecs.parse(conditionJson));
   }
 
   String conditionJson() {
-    if (this.kind == ConditionEditorSpecs.Kind.NONE) {
-      return this.unsupportedCondition;
+    if (this.kind == ConditionEditorSpecs.Kind.CUSTOM) {
+      return this.customCondition;
     }
 
     return ConditionEditorSpecs.get(this.kind)
         .build()
         .apply(this.fieldPanel.firstValue(), this.fieldPanel.secondValue());
+  }
+
+  boolean hasCondition() {
+    return this.kind != ConditionEditorSpecs.Kind.NONE;
+  }
+
+  boolean isIncomplete() {
+    return this.hasCondition() && this.conditionJson().isEmpty();
+  }
+
+  void markIncompleteFields() {
+    this.fieldPanel.markIncompleteFields(this.isIncomplete());
+  }
+
+  private void showFields(JsonObject json) {
+    ConditionEditorSpecs.Spec spec = ConditionEditorSpecs.get(this.kind);
+    this.fieldPanel.setHint(
+        this.kind == ConditionEditorSpecs.Kind.CUSTOM ? "condition.custom.hint" : "");
+    this.fieldPanel.showFields(
+        spec.field1(), spec.field2(), spec.read1().apply(json), spec.read2().apply(json));
+  }
+
+  private List<ConditionEditorSpecs.Kind> selectableKinds() {
+    return Arrays.stream(ConditionEditorSpecs.Kind.values())
+        .filter(
+            option ->
+                option != ConditionEditorSpecs.Kind.CUSTOM || !this.customCondition.isEmpty())
+        .toList();
   }
 
   @Override
@@ -82,10 +107,14 @@ final class ConditionEditorPanel extends Panel {
             0,
             Math.min(this.getWidth() - SELECT_X, SELECT_MAX_WIDTH),
             16,
-            Arrays.stream(ConditionEditorSpecs.Kind.values())
+            this.selectableKinds().stream()
                 .map(option -> SelectOption.of(this.labelOf(option), option))
                 .toList(),
-            this::selectKind,
+            selectedKind -> {
+              this.selectKind(selectedKind);
+              this.fieldPanel.refreshWidgets();
+              this.onChange.run();
+            },
             this.screen::openOverlay,
             this.screen::closeOverlay);
     kindSelect.selectByValue(this.kind);
@@ -98,12 +127,8 @@ final class ConditionEditorPanel extends Panel {
     return TextComponent.of(option.labelKey()).getString();
   }
 
-  private void selectKind(ConditionEditorSpecs.Kind selectedKind) {
+  void selectKind(ConditionEditorSpecs.Kind selectedKind) {
     this.kind = selectedKind;
-    this.unsupportedCondition = "";
-    ConditionEditorSpecs.Spec spec = ConditionEditorSpecs.get(selectedKind);
-    this.fieldPanel.showFields(spec.field1(), spec.field2(), "", "");
-    this.fieldPanel.refreshWidgets();
-    this.onChange.run();
+    this.showFields(null);
   }
 }

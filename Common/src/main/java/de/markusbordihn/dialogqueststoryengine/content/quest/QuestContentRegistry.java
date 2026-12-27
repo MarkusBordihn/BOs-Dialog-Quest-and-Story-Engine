@@ -32,12 +32,18 @@ public final class QuestContentRegistry {
 
   private static volatile Map<ResourceLocation, QuestDefinition> entries = Map.of();
   private static volatile Map<ResourceLocation, Set<ResourceLocation>> dependents = Map.of();
+  private static volatile long version;
 
   private QuestContentRegistry() {}
 
   static void replaceAll(Map<ResourceLocation, QuestDefinition> newEntries) {
     entries = Map.copyOf(newEntries);
     dependents = buildDependents(entries);
+    version++;
+  }
+
+  public static long version() {
+    return version;
   }
 
   public static Optional<QuestDefinition> get(ResourceLocation id) {
@@ -59,6 +65,7 @@ public final class QuestContentRegistry {
   public static void clear() {
     entries = Map.of();
     dependents = Map.of();
+    version++;
   }
 
   private static Map<ResourceLocation, Set<ResourceLocation>> buildDependents(

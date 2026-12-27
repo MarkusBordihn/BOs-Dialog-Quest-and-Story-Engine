@@ -26,12 +26,13 @@ import de.markusbordihn.dialogqueststoryengine.data.marker.ClientMarker;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.MarkerSavedData;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
-import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestMarkerDeriver;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class MarkerService {
@@ -51,13 +52,8 @@ public final class MarkerService {
 
     List<ClientMarker> markers = new ArrayList<>();
     ConditionContext conditionContext = new ConditionContext(player, playerState, player.server);
-    List<MarkerDefinition> nearbyMarkers =
-        indexFor(MarkerSavedData.get(player.server))
-            .markersNear(
-                player.level().dimension().location(),
-                player.chunkPosition(),
-                MarkersConfig.getMarkerSyncChunkRadius());
-    for (MarkerDefinition definition : nearbyMarkers) {
+    for (MarkerDefinition definition :
+        currentIndex(player.server).markersIn(MarkerArea.around(player))) {
       if (definition.visibilityConditions().evaluate(conditionContext)) {
         markers.add(definition.toClientMarker());
       }
@@ -70,11 +66,8 @@ public final class MarkerService {
     return markers;
   }
 
-  static Set<WorldStateCondition> fulfilledWorldStateConditions(
-      ServerPlayer player, PlayerState playerState) {
-    return indexFor(MarkerSavedData.get(player.server))
-        .fulfilledWorldStateConditions(
-            new ConditionContext(player, playerState, player.server));
+  public static Set<ResourceLocation> questsWithStatusText(MinecraftServer server) {
+    return currentIndex(server).statusTextQuestIds();
   }
 
   public static void clearIndex() {
@@ -82,7 +75,8 @@ public final class MarkerService {
     indexedSavedData = null;
   }
 
-  private static MarkerIndex indexFor(MarkerSavedData savedData) {
+  static MarkerIndex currentIndex(MinecraftServer server) {
+    MarkerSavedData savedData = MarkerSavedData.get(server);
     if (markerIndex == null
         || indexedSavedData != savedData
         || indexedSavedDataVersion != savedData.getSyncVersion()

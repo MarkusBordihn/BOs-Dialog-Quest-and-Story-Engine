@@ -55,8 +55,26 @@ public class CommandGameTest {
   }
 
   @GameTest(template = "gametest.3x3x3")
+  public void testQuestResetCommand(GameTestHelper helper) {
+    CommandGameTestHelper.testQuestResetCommand(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void testMemoryResetCommands(GameTestHelper helper) {
+    CommandGameTestHelper.testMemoryResetCommands(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
   public void testDialogAndStoryCommands(GameTestHelper helper) {
     CommandGameTestHelper.testDialogAndStoryCommands(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3", batch = "reload")
+  public void testReloadReportsIssues(GameTestHelper helper) {
+    CommandGameTestHelper.testReloadReportsIssues(helper);
     helper.succeed();
   }
 

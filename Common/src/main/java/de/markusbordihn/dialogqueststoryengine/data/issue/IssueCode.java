@@ -21,7 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.data.issue;
 
 public enum IssueCode {
   CONTENT_PARSE_FAILED(IssueSeverity.ERROR, "Content file could not be parsed safely"),
-  DUPLICATE_ID(IssueSeverity.WARNING, "Duplicate content ID, previous entry overwritten"),
+  DUPLICATE_ID(IssueSeverity.ERROR, "ID is used more than once, only the first entry is used"),
   DUPLICATE_NODE_ID(IssueSeverity.ERROR, "Duplicate dialog node id within the same file"),
   EMPTY_CHOICES(IssueSeverity.WARNING, "Dialog node has no choices (terminal node)"),
   EMPTY_PAGES(IssueSeverity.ERROR, "Story entry must have at least one page"),
@@ -30,7 +30,8 @@ public enum IssueCode {
   INVALID_BLOCK_POS(
       IssueSeverity.ERROR, "Block position object is missing x/y/z or has non-integer values"),
   INVALID_FIELD_TYPE(IssueSeverity.ERROR, "Field has an unexpected type"),
-  INVALID_ID(IssueSeverity.ERROR, "Content ID is invalid"),
+  INVALID_ID(
+      IssueSeverity.ERROR, "Node, choice or step ID may only use a-z, 0-9, '_', '.' and '-'"),
   INVALID_RESOURCE_LOCATION(IssueSeverity.ERROR, "Value is not a valid ResourceLocation"),
   INVALID_UUID(IssueSeverity.ERROR, "Value is not a valid UUID"),
   JSON_PARSE_FAILED(IssueSeverity.ERROR, "JSON could not be parsed"),
@@ -63,19 +64,25 @@ public enum IssueCode {
   DIALOG_CHOICE_NOT_REMEMBERED(
       IssueSeverity.WARNING, "Referenced choice is not 'once', so its selection is never stored"),
   UNKNOWN_ADVANCEMENT_REFERENCE(IssueSeverity.ERROR, "Referenced advancement does not exist"),
+  UNKNOWN_FIELD(
+      IssueSeverity.WARNING,
+      "Field is not known and ignored - content stays locked if it was meant as a condition"),
+  UNSUPPORTED_FACT_SCOPE(
+      IssueSeverity.ERROR, "Fact scope is not supported, facts are only stored per player"),
   UNKNOWN_BINDING_KIND(IssueSeverity.ERROR, "Unknown interaction binding kind"),
   BINDING_EVENT_MISMATCH(IssueSeverity.ERROR, "Interaction event and binding kind do not match"),
   INVALID_COLOR(IssueSeverity.ERROR, "Invalid color value, expected #RRGGBB or #AARRGGBB"),
   UNKNOWN_QUEST_REFERENCE(IssueSeverity.ERROR, "Referenced quest does not exist"),
   UNKNOWN_QUEST_STEP_REFERENCE(
       IssueSeverity.ERROR, "Referenced quest step does not exist in the referenced quest"),
+  UNKNOWN_STORY_REFERENCE(IssueSeverity.ERROR, "Referenced interactive story does not exist"),
   QUEST_NOT_REACHABLE(
       IssueSeverity.WARNING, "No data pack content starts this quest (command-only start)"),
   QUEST_NOT_COMPLETABLE(
       IssueSeverity.WARNING, "Quest chain simulation could not complete this quest"),
   UNKNOWN_INTERACTION_EVENT(IssueSeverity.ERROR, "Unknown interaction event type"),
   COMMAND_ACTION_DISABLED(
-      IssueSeverity.WARNING, "run_command action is disabled by server config - action skipped"),
+      IssueSeverity.WARNING, "Command or function action is blocked by the security config"),
   UNKNOWN_ACTION_TYPE(IssueSeverity.ERROR, "Action type is not registered - action skipped"),
   AMBIGUOUS_ACTION_TYPE(
       IssueSeverity.ERROR,

@@ -25,17 +25,21 @@ import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepContext;
 import de.markusbordihn.dialogqueststoryengine.registry.QuestStepHandler;
+import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 
 public final class CollectItemStepType implements QuestStepHandler {
@@ -44,10 +48,18 @@ public final class CollectItemStepType implements QuestStepHandler {
       new ResourceLocation(Constants.MOD_NAMESPACE, "collect_item");
 
   static final String FIELD_ITEM = "item";
-  private static final String BASELINE_KEY_PREFIX = "dqse.collect_baseline.";
+  private static final String BASELINE_KEY_PREFIX =
+      DialogMemoryKeys.INTERNAL_PREFIX + "collect_baseline.";
 
   public static String baselineKey(ResourceLocation questId, String stepId) {
     return BASELINE_KEY_PREFIX + questId + "." + stepId;
+  }
+
+  public static void removeBaselines(
+      PlayerState playerState, ResourceLocation questId, Collection<String> stepIds) {
+    for (String stepId : stepIds) {
+      playerState.removeFact(FactScope.PLAYER, baselineKey(questId, stepId));
+    }
   }
 
   static int computeProgress(long current, long baseline) {
@@ -98,9 +110,13 @@ public final class CollectItemStepType implements QuestStepHandler {
   }
 
   @Override
+  public Set<QuestStepTrigger> triggers(RawQuestStep step) {
+    return resolveItem(step).map(QuestStepTrigger::itemPickup).map(Set::of).orElse(Set.of());
+  }
+
+  @Override
   public void onQuestStarted(QuestStepContext context) {
-    Player player = context.player();
-    if (player == null) {
+    if (context.player() == null) {
       return;
     }
 
@@ -112,7 +128,7 @@ public final class CollectItemStepType implements QuestStepHandler {
                     .setFact(
                         FactScope.PLAYER,
                         baselineKey(context.questId(), context.step().id()),
-                        FactValue.of((long) player.getInventory().countItem(item))));
+                        FactValue.of((long) context.itemCount(item))));
   }
 
   @Override
@@ -124,15 +140,14 @@ public final class CollectItemStepType implements QuestStepHandler {
 
   @Override
   public void onItemPickup(QuestStepContext context) {
-    Player player = context.player();
-    if (player == null) {
+    if (context.player() == null) {
       return;
     }
 
     resolveItem(context.step())
         .ifPresent(
             item -> {
-              long current = player.getInventory().countItem(item);
+              long current = context.itemCount(item);
               long baseline = 0;
               FactValue baselineFact =
                   context

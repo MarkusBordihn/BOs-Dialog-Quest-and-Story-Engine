@@ -21,12 +21,15 @@ package de.markusbordihn.dialogqueststoryengine.client.screen.editor;
 
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Panel;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Label;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScaledText;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.SelectBox;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.SelectOption;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextInput;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -42,19 +45,48 @@ final class EditorFieldPanel extends Panel {
 
   private final BaseScreen screen;
   private final Runnable onChange;
-  private final String emptyHintKey;
+  private String hintKey = "";
   private EditorField firstField;
   private EditorField secondField;
-  private Supplier<String> firstControl;
-  private Supplier<String> secondControl;
+  private FieldControl firstControl;
+  private FieldControl secondControl;
   private String firstDraft = "";
   private String secondDraft = "";
 
-  EditorFieldPanel(BaseScreen screen, int height, String emptyHintKey, Runnable onChange) {
+  EditorFieldPanel(BaseScreen screen, int height, Runnable onChange) {
     super(0, 0, 0, height);
     this.screen = screen;
-    this.emptyHintKey = emptyHintKey;
     this.onChange = onChange;
+  }
+
+  private static boolean isMissing(EditorField field, String value) {
+    return field != null && field.isRequired() && value.isBlank();
+  }
+
+  private static void mark(FieldControl control, boolean invalid) {
+    if (control == null) {
+      return;
+    }
+
+    control.widget().setInvalid(invalid);
+    control
+        .widget()
+        .setTooltip(invalid ? TextComponent.of("field.invalid.tooltip").getString() : null);
+  }
+
+  boolean isBlank() {
+    return this.firstValue().isBlank() && this.secondValue().isBlank();
+  }
+
+  void setHint(String hintKey) {
+    this.hintKey = hintKey;
+  }
+
+  void markIncompleteFields(boolean isIncomplete) {
+    boolean firstIsMissing = isMissing(this.firstField, this.firstValue());
+    boolean secondIsMissing = isMissing(this.secondField, this.secondValue());
+    mark(this.firstControl, isIncomplete && (firstIsMissing || !secondIsMissing));
+    mark(this.secondControl, isIncomplete && secondIsMissing);
   }
 
   void showFields(
@@ -68,11 +100,11 @@ final class EditorFieldPanel extends Panel {
   }
 
   String firstValue() {
-    return this.firstControl != null ? this.firstControl.get() : this.firstDraft;
+    return this.firstControl != null ? this.firstControl.value().get() : this.firstDraft;
   }
 
   String secondValue() {
-    return this.secondControl != null ? this.secondControl.get() : this.secondDraft;
+    return this.secondControl != null ? this.secondControl.value().get() : this.secondDraft;
   }
 
   @Override
@@ -92,8 +124,8 @@ final class EditorFieldPanel extends Panel {
     this.secondDraft = this.secondValue();
     int row = FIRST_ROW_Y;
     if (this.firstField == null && this.secondField == null) {
-      if (this.emptyHintKey != null) {
-        this.addLabel(this.emptyHintKey, row);
+      if (!this.hintKey.isEmpty()) {
+        this.addLabel(this.hintKey, row);
       }
       return;
     }
@@ -111,7 +143,17 @@ final class EditorFieldPanel extends Panel {
     this.addWidget(new Label(4, row, labelKey, 0, ScaledText.SCALE_SMALL, Label.Alignment.LEFT));
   }
 
-  private Supplier<String> addField(EditorField field, String value, int row) {
+  private static List<SelectOption<String>> optionsWithCurrentValue(
+      List<String> availableIds, String value) {
+    List<SelectOption<String>> options = new ArrayList<>();
+    if (!value.isBlank() && !availableIds.contains(value)) {
+      options.add(SelectOption.of("⚠ " + value, value));
+    }
+    availableIds.forEach(id -> options.add(SelectOption.of(id, id)));
+    return options;
+  }
+
+  private FieldControl addField(EditorField field, String value, int row) {
     this.addLabel(field.labelKey(), row + 3);
     int inputWidth = this.getWidth() - INPUT_MARGIN;
     List<String> availableIds = field.reference().availableIds();
@@ -122,14 +164,15 @@ final class EditorFieldPanel extends Panel {
               row,
               inputWidth,
               INPUT_HEIGHT,
-              availableIds.stream().map(id -> SelectOption.of(id, id)).toList(),
+              optionsWithCurrentValue(availableIds, value),
               selectedId -> this.onChange.run(),
               this.screen::openOverlay,
               this.screen::closeOverlay);
       select.setSearchable(true);
       select.selectByValue(value);
       this.addWidget(select);
-      return () -> Objects.requireNonNullElse(select.getSelectedValue(), "");
+      return new FieldControl(
+          select, () -> Objects.requireNonNullElse(select.getSelectedValue(), ""));
     }
 
     TextInput input =
@@ -138,6 +181,8 @@ final class EditorFieldPanel extends Panel {
     input.setMaxLength(field.maxLength());
     input.setValue(value);
     this.addWidget(input);
-    return () -> input.getValue().trim();
+    return new FieldControl(input, () -> input.getValue().trim());
   }
+
+  private record FieldControl(Widget widget, Supplier<String> value) {}
 }

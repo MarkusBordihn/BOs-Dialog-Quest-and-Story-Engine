@@ -19,9 +19,13 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen;
 
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionClientData;
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionTypeLabel;
+import de.markusbordihn.dialogqueststoryengine.client.interaction.SelectableInteractionTypes;
 import de.markusbordihn.dialogqueststoryengine.client.screen.editor.ActionEditorScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ConfirmModal;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.Label;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScaledText;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.SelectBox;
@@ -31,13 +35,14 @@ import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextB
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextInput;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.RemoveInteractionMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.SaveInteractionMessage;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -46,13 +51,15 @@ public class InteractionConfigScreen extends BaseScreen {
   private static final int FIELD_X = 70;
   private static final int ROW_HEIGHT = 22;
 
-  private final boolean isNew;
+  private boolean isNew;
   private InteractionEntry entry;
   private String editLabel;
   private InteractionType editType;
+  private List<InteractionType> selectableTypes = List.of();
+  private int shownRevision;
 
-  private TextInput labelInput;
   private SelectBox<InteractionType> typeSelect;
+  private TextButton newInteractionButton;
   private TextButton saveButton;
   private TextButton cancelButton;
 
@@ -90,18 +97,13 @@ public class InteractionConfigScreen extends BaseScreen {
   }
 
   public static void openWithData(InteractionEntry entry, boolean isNew) {
-    openWithData(entry, isNew, List.of());
-  }
-
-  public static void openWithData(
-      InteractionEntry entry, boolean isNew, List<BreadcrumbBar.Segment> ancestors) {
     Minecraft minecraft = Minecraft.getInstance();
     minecraft.execute(
         () -> {
           if (minecraft.screen instanceof BaseScreen.ScreenWrapper) {
             return;
           }
-          InteractionConfigScreen screen = new InteractionConfigScreen(entry, isNew, ancestors);
+          InteractionConfigScreen screen = new InteractionConfigScreen(entry, isNew, List.of());
           screen.openScreen();
         });
   }
@@ -123,22 +125,66 @@ public class InteractionConfigScreen extends BaseScreen {
     row = this.addTargetRows(row);
     this.addWidget(new Separator(0, row, this.getInnerWidth(), true));
     row += 6;
+    int buttonWidth = (this.getInnerWidth() - 8) / 2;
     this.addWidget(
         new TextButton(
-            0,
-            row,
-            Math.min(this.getInnerWidth(), 160),
-            20,
-            "button.edit_actions",
-            button -> this.openActionEditor()));
+            0, row, buttonWidth, 20, "button.edit_actions", button -> this.openActionEditor()));
+    this.newInteractionButton = null;
+    if (!this.isNew) {
+      this.newInteractionButton =
+          new TextButton(
+              buttonWidth + 8,
+              row,
+              buttonWidth,
+              20,
+              "button.new_interaction",
+              button -> this.openNewInteraction());
+      this.addWidget(this.newInteractionButton);
+    }
     this.addFooterButtons(row + 28);
+    this.updateSelectableTypes();
     this.updateButtonStates();
+  }
+
+  private InteractionEntry createTemplate() {
+    return InteractionEntry.createTemplate(
+        this.entry.targetId(),
+        this.entry.targetKind(),
+        this.entry.blockPos(),
+        this.entry.dimension());
+  }
+
+  private void updateSelectableTypes() {
+    this.shownRevision = InteractionClientData.revision();
+    this.selectableTypes =
+        this.isNew
+            ? SelectableInteractionTypes.forNewEntry(this.entry)
+            : SelectableInteractionTypes.forSavedEntry(this.entry);
+    if (this.isNew
+        && !this.selectableTypes.isEmpty()
+        && !this.selectableTypes.contains(this.editType)) {
+      this.editType = this.selectableTypes.get(0);
+      this.entry = this.entry.withEdits(this.editType, this.entry.label());
+    }
+    this.typeSelect.setOptions(
+        this.selectableTypes.stream()
+            .map(
+                interactionType ->
+                    SelectOption.of(InteractionTypeLabel.of(interactionType), interactionType))
+            .toList());
+    this.typeSelect.selectByValue(this.editType);
+    if (this.newInteractionButton != null) {
+      boolean hasFreeType = !SelectableInteractionTypes.forNewEntry(this.createTemplate()).isEmpty();
+      this.newInteractionButton.setActive(hasFreeType);
+      this.newInteractionButton.setTooltip(
+          hasFreeType ? null : TextComponent.of("interaction.all_types_used").getString());
+    }
   }
 
   private int addEditableRows() {
     int fieldWidth = this.getInnerWidth() - FIELD_X - 10;
     this.addLabel(0, 0, "field.label");
-    this.labelInput =
+    TextInput labelInput =
         new TextInput(
             FIELD_X,
             0,
@@ -148,9 +194,9 @@ public class InteractionConfigScreen extends BaseScreen {
               this.editLabel = value;
               this.updateButtonStates();
             });
-    this.labelInput.setValue(this.editLabel);
-    this.labelInput.setMaxLength(128);
-    this.addWidget(this.labelInput);
+    labelInput.setMaxLength(InteractionEntry.MAXIMUM_LABEL_LENGTH);
+    labelInput.setValue(this.editLabel);
+    this.addWidget(labelInput);
 
     this.addLabel(0, ROW_HEIGHT, "field.type");
     this.typeSelect =
@@ -159,16 +205,13 @@ public class InteractionConfigScreen extends BaseScreen {
             ROW_HEIGHT,
             Math.min(fieldWidth, 120),
             16,
-            Arrays.stream(InteractionType.values())
-                .map(interactionType -> SelectOption.of(interactionType.name(), interactionType))
-                .toList(),
+            List.of(),
             type -> {
               this.editType = type;
               this.updateButtonStates();
             },
             this::openOverlay,
             this::closeOverlay);
-    this.typeSelect.selectByValue(this.editType);
     this.addWidget(this.typeSelect);
     return ROW_HEIGHT * 2;
   }
@@ -220,56 +263,82 @@ public class InteractionConfigScreen extends BaseScreen {
               buttonWidth,
               20,
               "button.remove",
-              button -> this.removeAndClose()));
+              button -> this.confirmRemove()));
     }
   }
 
   private void openActionEditor() {
     new ActionEditorScreen(
-            this.entry, this.buildChildAncestors(), updatedEntry -> this.entry = updatedEntry)
+            this.editedEntry(),
+            this.savedEventType(),
+            this.buildChildAncestors(),
+            savedEntry -> {
+              this.entry = savedEntry;
+              this.isNew = false;
+            })
         .openScreen();
   }
 
+  private void openNewInteraction() {
+    new InteractionConfigScreen(this.createTemplate(), true, this.buildChildAncestors())
+        .openScreen();
+  }
+
+  private InteractionEntry editedEntry() {
+    return this.entry.withEdits(this.editType, this.editLabel);
+  }
+
+  private Optional<InteractionEventType> savedEventType() {
+    return this.isNew ? Optional.empty() : Optional.of(this.entry.eventType());
+  }
+
+  private void confirmRemove() {
+    this.openModal(
+        new ConfirmModal(
+            this.screenWidth,
+            this.screenHeight,
+            "confirm.delete_interaction.title",
+            "confirm.delete_interaction.message",
+            this.entry.label(),
+            "button.delete",
+            this::removeAndClose,
+            this::closeModal));
+  }
+
   private void removeAndClose() {
+    this.closeModal();
     NetworkHandlerManager.sendToServer(new RemoveInteractionMessage(this.entry));
     this.closeScreen();
   }
 
   private void saveAndClose() {
-    if (!this.isNew && !this.hasUnsavedChanges()) {
-      return;
-    }
-
-    String label = this.labelInput.getValue();
-    if (label.isEmpty()) {
-      label = this.editLabel;
-    }
-    InteractionEntry updatedEntry = this.entry.withEdits(this.editType, label);
     NetworkHandlerManager.sendToServer(
-        new SaveInteractionMessage(this.entry.eventType(), updatedEntry));
+        new SaveInteractionMessage(this.savedEventType(), this.editedEntry()));
     this.closeScreen();
   }
 
-  private boolean hasUnsavedChanges() {
-    String label = this.labelInput != null ? this.labelInput.getValue() : this.editLabel;
-    return this.isNew
-        || !this.entry.label().equals(label)
+  @Override
+  protected boolean hasUnsavedChanges() {
+    return !this.entry.label().equals(this.editLabel)
         || this.entry.interactionType() != this.editType;
   }
 
   private void updateButtonStates() {
-    boolean hasUnsavedChanges = this.hasUnsavedChanges();
+    boolean canSave = this.isNew || this.hasUnsavedChanges();
     if (this.saveButton != null) {
-      this.saveButton.setActive(hasUnsavedChanges);
+      this.saveButton.setActive(canSave && this.selectableTypes.contains(this.editType));
     }
     if (this.cancelButton != null) {
-      this.cancelButton.setActive(hasUnsavedChanges);
+      this.cancelButton.setActive(canSave);
     }
   }
 
   @Override
   public void tick() {
     super.tick();
+    if (this.shownRevision != InteractionClientData.revision() && !this.hasOverlay()) {
+      this.updateSelectableTypes();
+    }
     this.updateButtonStates();
   }
 }

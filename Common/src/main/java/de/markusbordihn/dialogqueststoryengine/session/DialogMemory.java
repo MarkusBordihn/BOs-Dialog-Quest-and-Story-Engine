@@ -85,6 +85,11 @@ public final class DialogMemory {
     return staleKeys.size();
   }
 
+  public static int clear(PlayerState playerState) {
+    return PlayerStateService.removeFactsWithPrefix(
+        playerState, FactScope.PLAYER, DialogMemoryKeys.DIALOG_PREFIX);
+  }
+
   private static boolean remember(PlayerState playerState, String factKey) {
     if (playerState.hasFact(FactScope.PLAYER, factKey)) {
       return false;

@@ -24,44 +24,16 @@ import com.google.gson.JsonPrimitive;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
-import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 
 final class FactConditionFields {
 
-  static final String FIELD_SCOPE = "scope";
   static final String FIELD_FACT = "fact";
   static final String FIELD_VALUE = "value";
 
   private FactConditionFields() {}
-
-  static FactScope parseScope(
-      JsonObject json,
-      ContentType contentType,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    if (!json.has(FIELD_SCOPE) || !json.get(FIELD_SCOPE).isJsonPrimitive()) {
-      issues.add(ContentIssue.of(IssueCode.MISSING_FIELD, contentType, id, filePath, FIELD_SCOPE));
-      return null;
-    }
-
-    FactScope scope = FactScope.fromName(json.get(FIELD_SCOPE).getAsString());
-    if (scope == null) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              contentType,
-              id,
-              filePath,
-              FIELD_SCOPE,
-              Map.of("value", json.get(FIELD_SCOPE).getAsString())));
-    }
-    return scope;
-  }
 
   static String parseFact(
       JsonObject json,

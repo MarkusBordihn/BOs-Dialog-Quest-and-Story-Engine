@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.data.issue;
 
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import java.util.Map;
+import java.util.TreeMap;
 import net.minecraft.resources.ResourceLocation;
 
 public record ContentIssue(
@@ -60,5 +61,23 @@ public record ContentIssue(
       String field,
       Map<String, String> details) {
     return new ContentIssue(severity, code, contentType, id, file, field, details);
+  }
+
+  public String describe() {
+    String location = this.file == null || this.file.isEmpty() ? "[cross-reference]" : this.file;
+    String fieldText = this.field == null ? "" : " @ " + this.field;
+    String detailText = this.details.isEmpty() ? "" : " | " + new TreeMap<>(this.details);
+    return "["
+        + this.severity
+        + "] "
+        + this.code.name()
+        + " | "
+        + this.contentType
+        + " "
+        + this.id
+        + " | "
+        + location
+        + fieldText
+        + detailText;
   }
 }

@@ -29,6 +29,7 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinitio
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardClaimMode;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardSection;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.quest.reward.RewardGrantService;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEvents;
 import de.markusbordihn.dialogqueststoryengine.server.ServerEvents;
@@ -99,8 +100,11 @@ final class QuestCompletion {
     applyCompletionActionsOnce(playerState, actionContext, definition, questProgress);
     definition.ifPresent(
         quest -> applyCompletionRewards(playerState, actionContext, quest, questProgress));
-    QuestTrackingService.clearIfTracked(
-        resolvePlayer(playerState, actionContext), playerState, questId);
+    boolean resetByCompletionAction = playerState.getQuest(questId) != questProgress;
+    if (!resetByCompletionAction) {
+      QuestTrackingService.clearIfTracked(
+          resolvePlayer(playerState, actionContext), playerState, questId);
+    }
   }
 
   private static void applyCompletionRewards(
@@ -124,9 +128,15 @@ final class QuestCompletion {
       return;
     }
 
-    boolean granted = RewardGrantService.grantAll(player, rewards.entries()).isEmpty();
-    questProgress.setRewardClaimState(
-        granted ? RewardClaimState.CLAIMED : RewardClaimState.AVAILABLE);
+    boolean rejected =
+        RewardGrantService.grantAll(
+                player,
+                rewards.entries(),
+                () -> questProgress.setRewardClaimState(RewardClaimState.CLAIMED))
+            .isPresent();
+    if (rejected) {
+      questProgress.setRewardClaimState(RewardClaimState.AVAILABLE);
+    }
   }
 
   private static void skipRemainingSteps(
@@ -146,14 +156,33 @@ final class QuestCompletion {
       ActionContext actionContext,
       Optional<QuestDefinition> definition,
       QuestProgress questProgress) {
-    if (actionContext == null || questProgress.lastRewardedRevision() == questProgress.revision()) {
+    if (questProgress.completionActionsApplied() || definition.isEmpty()) {
       return false;
     }
 
-    definition.ifPresent(quest -> quest.onComplete().execute(actionContext));
-    questProgress.setLastRewardedRevision(questProgress.revision());
+    ActionList completionActions = definition.get().onComplete();
+    ActionContext completionContext = completionContext(playerState, actionContext);
+    if (completionContext == null && !completionActions.isEmpty()) {
+      return false;
+    }
+
+    questProgress.setCompletionActionsApplied(true);
     playerState.markDirty();
-    return true;
+    completionActions.execute(completionContext);
+    return !completionActions.isEmpty();
+  }
+
+  private static ActionContext completionContext(
+      PlayerState playerState, ActionContext actionContext) {
+    if (actionContext != null) {
+      return actionContext;
+    }
+
+    ServerPlayer player = resolvePlayer(playerState, null);
+    return player == null
+        ? null
+        : new ActionContext(
+            player, playerState, player.server, "quest-complete", Optional.empty());
   }
 
   static ServerPlayer resolvePlayer(PlayerState playerState, ActionContext actionContext) {

@@ -188,7 +188,7 @@ class DedicatedServerClientTest extends EditorClientTestBase {
     }
     closeEditor();
     server.run("op " + playerName);
-    server.run("dqse clear");
+    server.run("dqse clear confirm");
   }
 
   @Override

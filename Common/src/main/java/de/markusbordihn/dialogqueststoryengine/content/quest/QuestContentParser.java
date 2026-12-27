@@ -110,17 +110,15 @@ public final class QuestContentParser {
       return ParseResult.failure(issues);
     }
 
-    ActionList onComplete = ActionList.EMPTY;
-    if (jsonObject.has(FIELD_ON_COMPLETE) && jsonObject.get(FIELD_ON_COMPLETE).isJsonArray()) {
-      onComplete =
-          ActionParser.parseList(
-              jsonObject.getAsJsonArray(FIELD_ON_COMPLETE),
-              ContentType.QUEST,
-              id,
-              filePath,
-              issues);
-    }
-
+    ActionList onComplete =
+        ActionParser.parseActionsField(
+            jsonObject,
+            FIELD_ON_COMPLETE,
+            FIELD_ON_COMPLETE,
+            ContentType.QUEST,
+            id,
+            filePath,
+            issues);
     RewardSection rewards = QuestRewardParser.parseRewards(jsonObject, id, filePath, issues);
     if (!fitsIntoCatalogEntry(logic.get(), rewards, id, filePath, issues)) {
       return ParseResult.failure(issues);
@@ -256,16 +254,17 @@ public final class QuestContentParser {
       return Optional.empty();
     }
 
-    CompletionPolicy completionPolicy = CompletionPolicy.ALL_STEPS;
-    if (logicJson.has(FIELD_COMPLETION_POLICY)) {
-      JsonElement policyElement = logicJson.get(FIELD_COMPLETION_POLICY);
-      if (policyElement.isJsonPrimitive()) {
-        completionPolicy =
-            CompletionPolicy.fromKey(policyElement.getAsString())
-                .orElse(CompletionPolicy.ALL_STEPS);
-      }
-    }
-
+    CompletionPolicy completionPolicy =
+        OptionalFieldReader.enumValue(
+                logicJson,
+                FIELD_COMPLETION_POLICY,
+                FIELD_LOGIC + "." + FIELD_COMPLETION_POLICY,
+                CompletionPolicy.class,
+                ContentType.QUEST,
+                id,
+                filePath,
+                issues)
+            .orElse(CompletionPolicy.ALL_STEPS);
     boolean restartAfterFailure =
         OptionalFieldReader.booleanValue(
             logicJson,
@@ -277,75 +276,111 @@ public final class QuestContentParser {
             filePath,
             issues);
 
-    QuestPrerequisites prerequisites = parsePrerequisites(logicJson, id, filePath, issues);
     Optional<Condition> visibilityCondition = parseVisibility(logicJson, id, filePath, issues);
-
-    return Optional.of(
-        new LogicSection(
-            visibilityCondition, prerequisites, steps, completionPolicy, restartAfterFailure));
+    return parsePrerequisites(logicJson, id, filePath, issues)
+        .map(
+            prerequisites ->
+                new LogicSection(
+                    visibilityCondition,
+                    prerequisites,
+                    steps,
+                    completionPolicy,
+                    restartAfterFailure));
   }
 
-  private static QuestPrerequisites parsePrerequisites(
+  private static Optional<QuestPrerequisites> parsePrerequisites(
       JsonObject logicJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    if (!logicJson.has(FIELD_PREREQUISITES) || !logicJson.get(FIELD_PREREQUISITES).isJsonObject()) {
-      return QuestPrerequisites.NONE;
+    if (!logicJson.has(FIELD_PREREQUISITES)) {
+      return Optional.of(QuestPrerequisites.NONE);
     }
 
-    JsonObject prerequisitesJson = logicJson.getAsJsonObject(FIELD_PREREQUISITES);
-    PrerequisiteMode mode = PrerequisiteMode.ALL;
-    if (prerequisitesJson.has(FIELD_MODE) && prerequisitesJson.get(FIELD_MODE).isJsonPrimitive()) {
-      mode =
-          PrerequisiteMode.fromKey(prerequisitesJson.get(FIELD_MODE).getAsString())
-              .orElse(PrerequisiteMode.ALL);
-    }
+    String path = FIELD_LOGIC + "." + FIELD_PREREQUISITES;
+    List<ContentIssue> prerequisiteIssues = new ArrayList<>();
+    JsonObject prerequisitesJson =
+        OptionalFieldReader.object(
+                logicJson,
+                FIELD_PREREQUISITES,
+                path,
+                ContentType.QUEST,
+                id,
+                filePath,
+                prerequisiteIssues)
+            .orElseGet(JsonObject::new);
+    List<ResourceLocation> quests =
+        parsePrerequisiteQuests(
+            prerequisitesJson, path + "." + FIELD_QUESTS, id, filePath, prerequisiteIssues);
+    boolean prerequisiteLost = !prerequisiteIssues.isEmpty();
+    PrerequisiteMode mode =
+        OptionalFieldReader.enumValue(
+                prerequisitesJson,
+                FIELD_MODE,
+                path + "." + FIELD_MODE,
+                PrerequisiteMode.class,
+                ContentType.QUEST,
+                id,
+                filePath,
+                prerequisiteIssues)
+            .orElse(PrerequisiteMode.ALL);
+    issues.addAll(prerequisiteIssues);
+    return prerequisiteLost
+        ? Optional.empty()
+        : Optional.of(new QuestPrerequisites(mode, quests));
+  }
 
+  private static List<ResourceLocation> parsePrerequisiteQuests(
+      JsonObject prerequisitesJson,
+      String path,
+      ResourceLocation id,
+      String filePath,
+      List<ContentIssue> issues) {
     List<ResourceLocation> quests = new ArrayList<>();
-    String questsPath = FIELD_LOGIC + "." + FIELD_PREREQUISITES + "." + FIELD_QUESTS;
-    if (prerequisitesJson.has(FIELD_QUESTS) && prerequisitesJson.get(FIELD_QUESTS).isJsonArray()) {
-      for (JsonElement entry : prerequisitesJson.getAsJsonArray(FIELD_QUESTS)) {
-        if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) {
-          issues.add(
-              ContentIssue.of(
-                  IssueCode.INVALID_FIELD_TYPE,
-                  ContentType.QUEST,
-                  id,
-                  filePath,
-                  questsPath,
-                  Map.of("expected", "string")));
-          continue;
-        }
-        try {
-          quests.add(new ResourceLocation(entry.getAsString()));
-        } catch (ResourceLocationException e) {
-          issues.add(
-              ContentIssue.of(
-                  IssueCode.INVALID_RESOURCE_LOCATION,
-                  ContentType.QUEST,
-                  id,
-                  filePath,
-                  questsPath,
-                  Map.of("value", entry.getAsString())));
-        }
+    for (JsonElement entry :
+        OptionalFieldReader.array(
+            prerequisitesJson, FIELD_QUESTS, path, ContentType.QUEST, id, filePath, issues)) {
+      if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) {
+        issues.add(
+            ContentIssue.of(
+                IssueCode.INVALID_FIELD_TYPE,
+                ContentType.QUEST,
+                id,
+                filePath,
+                path,
+                Map.of("expected", "string")));
+        continue;
+      }
+
+      try {
+        quests.add(new ResourceLocation(entry.getAsString()));
+      } catch (ResourceLocationException e) {
+        issues.add(
+            ContentIssue.of(
+                IssueCode.INVALID_RESOURCE_LOCATION,
+                ContentType.QUEST,
+                id,
+                filePath,
+                path,
+                Map.of("value", entry.getAsString())));
       }
     }
-
-    return new QuestPrerequisites(mode, quests);
+    return quests;
   }
 
   private static Optional<Condition> parseVisibility(
       JsonObject logicJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    if (!logicJson.has(FIELD_VISIBILITY) || !logicJson.get(FIELD_VISIBILITY).isJsonObject()) {
+    if (!logicJson.has(FIELD_VISIBILITY)) {
       return Optional.empty();
     }
 
-    JsonObject visibilityJson = logicJson.getAsJsonObject(FIELD_VISIBILITY);
-    if (!visibilityJson.has(FIELD_WHEN)) {
-      return Optional.empty();
-    }
-
+    JsonElement visibility = logicJson.get(FIELD_VISIBILITY);
+    boolean usesWhen =
+        visibility.isJsonObject() && visibility.getAsJsonObject().has(FIELD_WHEN);
     return Optional.of(
-        ConditionParser.parse(
-            visibilityJson.get(FIELD_WHEN), ContentType.QUEST, id, filePath, issues));
+        ConditionParser.parseConditionsField(
+            usesWhen ? visibility.getAsJsonObject() : logicJson,
+            usesWhen ? FIELD_WHEN : FIELD_VISIBILITY,
+            ContentType.QUEST,
+            id,
+            filePath,
+            issues));
   }
-
 }

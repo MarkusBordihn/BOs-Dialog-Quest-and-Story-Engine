@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.data.issue;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -35,6 +36,10 @@ public final class ContentIssueTracker {
     issues.add(issue);
   }
 
+  public static void recordAll(Collection<ContentIssue> newIssues) {
+    issues.addAll(newIssues);
+  }
+
   public static void clearFor(ContentType contentType) {
     issues.removeIf(issue -> issue.contentType() == contentType);
   }
@@ -44,7 +49,7 @@ public final class ContentIssueTracker {
   }
 
   public static void removeAll(Collection<ContentIssue> obsoleteIssues) {
-    issues.removeAll(obsoleteIssues);
+    issues.removeAll(new HashSet<>(obsoleteIssues));
   }
 
   public static void clearAll() {

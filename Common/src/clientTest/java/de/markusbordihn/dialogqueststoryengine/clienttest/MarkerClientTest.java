@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.EntitySpawn;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.TestArea;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -134,22 +133,25 @@ class MarkerClientTest extends ClientTestBase {
   void autoQuestMarkersFollowTheQuest() {
     standOnPlatform(OUTSIDE_TEST_AREA_X, 0, 0.0f, 0.0f);
     client.clearInventory();
-    UUID villager =
-        client.spawnEntity(
-            EntitySpawn.of(
-                    "minecraft:villager",
-                    OUTSIDE_TEST_AREA_X + 0.5,
-                    STANDING_Y,
-                    MARKER_TARGET_Z + 0.5)
-                .withNoAi(true));
-    client.lookAtEntity(villager);
     client.await(Until.ticksElapsed(FRAME_SETTLE_TICKS));
     String withoutMarkers = client.retainFrame();
+
+    client.spawnEntity(
+        EntitySpawn.of(
+                "minecraft:villager",
+                OUTSIDE_TEST_AREA_X + 0.5,
+                STANDING_Y,
+                MARKER_TARGET_Z + 0.5)
+            .withNoAi(true));
+    awaitChangesSince(
+        withoutMarkers, ClientTestBase::changesAboveEntitySince, MINIMUM_MARKER_PIXELS);
+    client.saveScreenshot("quest_available");
+    String availableMarker = client.retainFrame();
 
     runModCommand("dqse quest start dqse_example:first_quest");
 
     awaitChangesSince(
-        withoutMarkers, ClientTestBase::changesInUpperHalfSince, MINIMUM_MARKER_PIXELS);
+        availableMarker, ClientTestBase::changesAboveEntitySince, MINIMUM_MARKER_PIXELS);
     client.saveScreenshot("quest_markers");
     awaitChatLine(client::useHeldItem, "✔ talk_to_villager");
     awaitChatLine(
@@ -160,7 +162,7 @@ class MarkerClientTest extends ClientTestBase {
                     .withNbt("{Item:{id:\"minecraft:oak_log\",Count:5b},PickupDelay:0s}")),
         "Quest complete: dqse_example:first_quest");
     awaitBackToBaseline(
-        withoutMarkers, ClientTestBase::changesInUpperHalfSince, MAXIMUM_LEFTOVER_PIXELS);
+        withoutMarkers, ClientTestBase::changesAboveEntitySince, MAXIMUM_LEFTOVER_PIXELS);
   }
 
   @AfterEach

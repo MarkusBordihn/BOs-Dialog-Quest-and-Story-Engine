@@ -22,7 +22,9 @@ package de.markusbordihn.dialogqueststoryengine.network.message;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
+import de.markusbordihn.dialogqueststoryengine.network.C2SRateLimiter;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
+import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -54,6 +56,9 @@ public record RemoveInteractionMessage(InteractionEntry entry) implements Networ
 
   @Override
   public void handleServer(ServerPlayer serverPlayer) {
+    if (!C2SRateLimiter.allow(serverPlayer.getUUID())) {
+      return;
+    }
     if (!serverPlayer.hasPermissions(2)) {
       log.warn("Player {} lacks permission to remove interaction.", serverPlayer.getName());
       return;
@@ -66,5 +71,6 @@ public record RemoveInteractionMessage(InteractionEntry entry) implements Networ
               .withStyle(ChatFormatting.YELLOW));
       log.info("Player {} removed interaction: {}", serverPlayer.getName().getString(), this.entry);
     }
+    EditorContentSync.sendInteractions(serverPlayer);
   }
 }

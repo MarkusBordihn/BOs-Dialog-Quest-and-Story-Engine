@@ -28,6 +28,7 @@ import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import de.markusbordihn.dialogqueststoryengine.interaction.InteractionManager;
 import de.markusbordihn.dialogqueststoryengine.interaction.trigger.ContentTriggerIndex;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 
 public class InteractionContentLoader extends AbstractJsonContentLoader<InteractionDefinition> {
@@ -52,11 +53,11 @@ public class InteractionContentLoader extends AbstractJsonContentLoader<Interact
   @Override
   protected void commit(Map<ResourceLocation, InteractionDefinition> loaded) {
     InteractionContentRegistry.replaceAll(loaded);
-    InteractionManager.clearDatapackInteractions();
-    for (InteractionDefinition definition : loaded.values()) {
-      InteractionDefinitions.toEntry(definition)
-          .ifPresent(InteractionManager::registerDatapackInteraction);
-    }
+    InteractionManager.replaceDatapackInteractions(
+        loaded.values().stream()
+            .map(InteractionDefinitions::toEntry)
+            .flatMap(Optional::stream)
+            .toList());
     ContentTriggerIndex.rebuild(loaded.values());
   }
 

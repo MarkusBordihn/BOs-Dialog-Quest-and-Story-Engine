@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.client.screen;
 
 import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionClientData;
+import de.markusbordihn.dialogqueststoryengine.client.interaction.InteractionTypeLabel;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
@@ -41,6 +42,7 @@ public class InteractionOverviewScreen extends BaseScreen {
   private ColumnListPanel<InteractionEntry> table;
   private TextInput searchInput;
   private String searchFilter = "";
+  private int shownRevision;
 
   public InteractionOverviewScreen() {
     this.setBreadcrumb(
@@ -56,15 +58,6 @@ public class InteractionOverviewScreen extends BaseScreen {
         .execute(
             () -> {
               InteractionOverviewScreen screen = new InteractionOverviewScreen();
-              screen.openScreen();
-            });
-  }
-
-  public static void open(List<BreadcrumbBar.Segment> ancestors) {
-    Minecraft.getInstance()
-        .execute(
-            () -> {
-              InteractionOverviewScreen screen = new InteractionOverviewScreen(ancestors);
               screen.openScreen();
             });
   }
@@ -122,7 +115,16 @@ public class InteractionOverviewScreen extends BaseScreen {
     this.addWidget(this.searchInput);
   }
 
+  @Override
+  public void tick() {
+    super.tick();
+    if (this.shownRevision != InteractionClientData.revision()) {
+      this.updateListItems();
+    }
+  }
+
   private void updateListItems() {
+    this.shownRevision = InteractionClientData.revision();
     List<InteractionEntry> all = InteractionClientData.getEntries();
     if (this.searchFilter.isEmpty()) {
       this.table.setItems(all);
@@ -135,7 +137,9 @@ public class InteractionOverviewScreen extends BaseScreen {
             .filter(
                 entry ->
                     entry.label().toLowerCase(Locale.ROOT).contains(filter)
-                        || entry.interactionType().key().contains(filter)
+                        || InteractionTypeLabel.of(entry.interactionType())
+                            .toLowerCase(Locale.ROOT)
+                            .contains(filter)
                         || entry.targetKind().key().contains(filter))
             .toList());
   }
@@ -159,7 +163,7 @@ public class InteractionOverviewScreen extends BaseScreen {
     ScaledText.draw(
         graphics,
         font,
-        entry.interactionType().name(),
+        InteractionTypeLabel.of(entry.interactionType()),
         x + columnOffsets[1],
         y + 3,
         palette.onSurfaceLow(),

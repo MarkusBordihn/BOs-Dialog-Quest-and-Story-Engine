@@ -19,32 +19,23 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen;
 
-import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
-import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.BreadcrumbBar;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ColumnListPanel;
-import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.ScaledText;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.components.TextComponent;
 import de.markusbordihn.dialogqueststoryengine.data.editor.DialogSummary;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
-public class DialogOverviewScreen extends BaseScreen {
+public class DialogOverviewScreen extends ContentOverviewScreen<DialogSummary> {
 
   public DialogOverviewScreen(List<BreadcrumbBar.Segment> ancestors) {
-    this.setBreadcrumb(ancestors, "Dialogs");
+    super(ancestors, "Dialogs");
   }
 
   public static void open(List<BreadcrumbBar.Segment> ancestors) {
-    Minecraft.getInstance()
-        .execute(
-            () -> {
-              DialogOverviewScreen screen = new DialogOverviewScreen(ancestors);
-              screen.openScreen();
-            });
+    Minecraft.getInstance().execute(() -> new DialogOverviewScreen(ancestors).openScreen());
   }
 
   @Override
@@ -53,63 +44,35 @@ public class DialogOverviewScreen extends BaseScreen {
   }
 
   @Override
-  public void onScreenInit(int screenWidth, int screenHeight) {
-    this.setSizeCentered(400, 260);
-    this.refreshWidgets();
-  }
-
-  @Override
-  protected void addWidgets() {
-    ColumnListPanel<DialogSummary> table =
-        new ColumnListPanel<>(0, 0, this.getInnerWidth(), this.getInnerHeight());
+  protected void addColumns(ColumnListPanel<DialogSummary> table) {
     table.addColumn("column.id", 0.5f);
     table.addColumn("column.start_node", 0.3f);
     table.addColumn("column.nodes", 0.2f);
-    table.setEntryHeight(20);
-    table.setEntryRenderer(this::renderEntry);
-    table.setEntryName(summary -> summary.id().toString());
-    table.setOnSelect(
-        summary -> ClientCommandSender.send("dqse dialog open " + summary.id()));
-    table.setSearchable(summary -> summary.id() + " " + summary.startNode());
-    table.setItems(EditorContentClientData.dialogs());
-    this.addWidget(table);
   }
 
-  private void renderEntry(
-      GuiGraphics graphics,
-      Font font,
-      DialogSummary summary,
-      int index,
-      int x,
-      int y,
-      int width,
-      int height,
-      ColorPalette palette,
-      int[] columnOffsets) {
-    float scale = ScaledText.SCALE_SMALL;
-    ScaledText.draw(
-        graphics,
-        font,
-        summary.id().toString(),
-        x + columnOffsets[0],
-        y + 3,
-        palette.onSurface(),
-        scale);
-    ScaledText.draw(
-        graphics,
-        font,
-        summary.startNode(),
-        x + columnOffsets[1],
-        y + 3,
-        palette.onSurfaceLow(),
-        scale);
-    ScaledText.draw(
-        graphics,
-        font,
-        String.valueOf(summary.nodeCount()),
-        x + columnOffsets[2],
-        y + 3,
-        palette.onSurfaceLow(),
-        scale);
+  @Override
+  protected List<DialogSummary> entries() {
+    return EditorContentClientData.dialogs();
+  }
+
+  @Override
+  protected ResourceLocation idOf(DialogSummary dialog) {
+    return dialog.id();
+  }
+
+  @Override
+  protected List<String> cellsOf(DialogSummary dialog) {
+    return List.of(
+        dialog.id().toString(), dialog.startNode(), String.valueOf(dialog.nodeCount()));
+  }
+
+  @Override
+  protected String runButtonKey() {
+    return "button.open";
+  }
+
+  @Override
+  protected void run(DialogSummary dialog) {
+    ClientCommandSender.send("dqse dialog open " + dialog.id());
   }
 }

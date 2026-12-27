@@ -32,7 +32,7 @@ public final class ClientEventHandler {
         context -> {
           InteractionHighlightRenderer.renderHighlights(context.matrixStack(), context.camera());
           MarkerRenderer.renderMarkers(
-              context.matrixStack(), context.camera(), context.tickDelta());
+              context.matrixStack(), context.camera(), context.frustum(), context.tickDelta());
         });
   }
 }

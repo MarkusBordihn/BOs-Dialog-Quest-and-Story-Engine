@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.data.interaction;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +41,7 @@ public class InteractionStore {
   private final Map<UUID, List<InteractionEntry>> entries = new HashMap<>();
   private List<InteractionEntry> cachedAllEntries;
   private int totalSize;
-  private boolean hasStepOnInteractions;
+  private int stepOnSize;
 
   public InteractionStore() {}
 
@@ -49,12 +50,14 @@ public class InteractionStore {
   }
 
   public void register(InteractionEntry entry) {
-    List<InteractionEntry> list =
-        this.entries.computeIfAbsent(entry.targetId(), targetId -> new ArrayList<>());
-    list.removeIf(existing -> existing.eventType().equals(entry.eventType()));
-    list.add(entry);
-    this.invalidateCache();
-    log.info("Registered interaction: {}", entry);
+    this.put(entry);
+    log.debug("Registered interaction: {}", entry);
+  }
+
+  public void replaceAll(Collection<InteractionEntry> newEntries) {
+    this.reset();
+    newEntries.forEach(this::put);
+    log.info("Registered {} interaction(s).", this.totalSize);
   }
 
   public boolean unregister(UUID targetId, InteractionEventType eventType) {
@@ -62,12 +65,11 @@ public class InteractionStore {
     if (list == null) {
       return false;
     }
-    boolean removed = list.removeIf(entry -> entry.eventType().equals(eventType));
+    boolean removed = this.removeEventType(list, eventType);
     if (list.isEmpty()) {
       this.entries.remove(targetId);
     }
     if (removed) {
-      this.invalidateCache();
       log.info("Unregistered interaction {} for target {}", eventType, targetId);
     }
     return removed;
@@ -78,10 +80,9 @@ public class InteractionStore {
     if (list == null || list.isEmpty()) {
       return 0;
     }
-    int count = list.size();
-    this.invalidateCache();
-    log.info("Unregistered all {} interaction(s) for target {}", count, targetId);
-    return count;
+    list.forEach(entry -> this.updateSize(entry, -1));
+    log.info("Unregistered all {} interaction(s) for target {}", list.size(), targetId);
+    return list.size();
   }
 
   public boolean hasInteraction(UUID targetId, InteractionEventType eventType) {
@@ -125,12 +126,11 @@ public class InteractionStore {
   }
 
   public boolean hasStepOnInteractions() {
-    return this.hasStepOnInteractions;
+    return this.stepOnSize > 0;
   }
 
   public void clearAll() {
-    this.entries.clear();
-    this.invalidateCache();
+    this.reset();
     log.info("Cleared all interaction mappings.");
   }
 
@@ -147,34 +147,52 @@ public class InteractionStore {
   }
 
   public void load(CompoundTag tag) {
-    this.entries.clear();
+    this.reset();
     if (tag.contains(TAG_ENTRIES, Tag.TAG_LIST)) {
       ListTag listTag = tag.getList(TAG_ENTRIES, Tag.TAG_COMPOUND);
       for (int i = 0; i < listTag.size(); i++) {
         InteractionEntry entry = InteractionEntry.load(listTag.getCompound(i));
         if (entry != null) {
           this.entries.computeIfAbsent(entry.targetId(), targetId -> new ArrayList<>()).add(entry);
+          this.updateSize(entry, 1);
         }
       }
     }
-    this.invalidateCache();
     log.info("Loaded {} interaction mapping(s).", this.totalSize);
   }
 
-  private void invalidateCache() {
+  private void put(InteractionEntry entry) {
+    List<InteractionEntry> list =
+        this.entries.computeIfAbsent(entry.targetId(), targetId -> new ArrayList<>());
+    this.removeEventType(list, entry.eventType());
+    list.add(entry);
+    this.updateSize(entry, 1);
+  }
+
+  private boolean removeEventType(List<InteractionEntry> list, InteractionEventType eventType) {
+    return list.removeIf(
+        entry -> {
+          if (entry.eventType() != eventType) {
+            return false;
+          }
+
+          this.updateSize(entry, -1);
+          return true;
+        });
+  }
+
+  private void updateSize(InteractionEntry entry, int change) {
+    this.cachedAllEntries = null;
+    this.totalSize += change;
+    if (entry.eventType() == InteractionEventType.ON_STEP_ON) {
+      this.stepOnSize += change;
+    }
+  }
+
+  private void reset() {
+    this.entries.clear();
     this.cachedAllEntries = null;
     this.totalSize = 0;
-    this.hasStepOnInteractions = false;
-    for (List<InteractionEntry> list : this.entries.values()) {
-      this.totalSize += list.size();
-      if (!this.hasStepOnInteractions) {
-        for (InteractionEntry entry : list) {
-          if (entry.eventType() == InteractionEventType.ON_STEP_ON) {
-            this.hasStepOnInteractions = true;
-            break;
-          }
-        }
-      }
-    }
+    this.stepOnSize = 0;
   }
 }

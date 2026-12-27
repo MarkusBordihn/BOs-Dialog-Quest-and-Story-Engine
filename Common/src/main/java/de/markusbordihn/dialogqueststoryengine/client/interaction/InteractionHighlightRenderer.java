@@ -133,7 +133,8 @@ public final class InteractionHighlightRenderer {
       AABB aabb,
       InteractionEntry entry) {
     Component line1 =
-        Component.literal(entry.interactionType().name() + " | " + entry.targetKind().name());
+        Component.literal(
+            InteractionTypeLabel.of(entry.interactionType()) + " | " + entry.targetKind().name());
     Component line2 =
         Component.literal(
             entry.label() != null && !entry.label().isEmpty()

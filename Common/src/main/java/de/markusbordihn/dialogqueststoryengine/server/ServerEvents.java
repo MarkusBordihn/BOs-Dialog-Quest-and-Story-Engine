@@ -28,11 +28,13 @@ import de.markusbordihn.dialogqueststoryengine.item.InteractionWandItem;
 import de.markusbordihn.dialogqueststoryengine.marker.MarkerSync;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
+import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEvents;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStatePersistence;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import de.markusbordihn.dialogqueststoryengine.state.QuestCatalogSync;
+import de.markusbordihn.dialogqueststoryengine.validation.ValidationService;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,17 +60,20 @@ public final class ServerEvents {
     currentServer = server;
     Registries.freezeAll();
     syncStates.clear();
+    ValidationService.validateWandBindings();
   }
 
   public static void handleServerStopping(MinecraftServer server) {
     log.info("{} server is stopping ...", Constants.MOD_NAME);
     SessionManager.invalidateAll();
+    QuestStepEvents.flushItemPickups();
     PlayerStatePersistence.saveAll(PlayerStatePersistence.directory(server));
     currentServer = null;
     syncStates.clear();
     InteractionManager.onServerStopping();
     InteractionEvents.clearTrackingData();
     ActionDiagnostics.clearAll();
+    QuestStepEvents.clearAll();
     MarkerSync.clearAll();
     QuestCatalogSync.clearAll();
   }
@@ -76,6 +81,7 @@ public final class ServerEvents {
   public static void handleServerStopped(MinecraftServer server) {
     PlayerStatePersistence.saveAll(PlayerStatePersistence.directory(server));
     PlayerStatePersistence.clear();
+    QuestStepEvents.clearAll();
     PlayerStateService.onServerStopped(server);
   }
 
@@ -84,14 +90,14 @@ public final class ServerEvents {
   }
 
   public static void handleServerTick(MinecraftServer server) {
+    QuestStepEvents.flushItemPickups();
+    PlayerStatePersistence.handleServerTick(server);
+    sendProgressChanges(server);
     if (server.getTickCount() % SYNC_INTERVAL != 0) {
       return;
     }
 
-    PlayerStatePersistence.handleServerTick(server);
     SessionManager.expireSessions(server);
-    QuestCatalogSync.handleServerTick(server);
-    MarkerSync.handleServerTick(server);
 
     InteractionSavedData data = InteractionSavedData.get(server);
     long currentVersion = data.getSyncVersion();
@@ -130,6 +136,14 @@ public final class ServerEvents {
         NetworkHandlerManager.sendToPlayer(player, new SyncInteractionDataMessage(true, List.of()));
         state.wasHoldingWand = false;
       }
+    }
+  }
+
+  private static void sendProgressChanges(MinecraftServer server) {
+    List<ServerPlayer> players = server.getPlayerList().getPlayers();
+    for (int i = server.getTickCount() % SYNC_INTERVAL; i < players.size(); i += SYNC_INTERVAL) {
+      QuestCatalogSync.sendChanges(players.get(i));
+      MarkerSync.sendChanges(players.get(i));
     }
   }
 

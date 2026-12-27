@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.validation;
 import de.markusbordihn.dialogqueststoryengine.content.dialog.DialogContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.interaction.InteractionContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
@@ -32,7 +33,9 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.content.Interact
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
+import de.markusbordihn.dialogqueststoryengine.logic.action.types.OpenDialogAction;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.DialogChoiceSelectedCondition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.DialogNodeVisitedCondition;
 import de.markusbordihn.dialogqueststoryengine.registry.ContentValidator;
@@ -54,6 +57,7 @@ public final class DialogReferenceValidator implements ContentValidator {
   @Override
   public List<ContentIssue> validate() {
     return validateContent(
+        QuestContentRegistry.all(),
         DialogContentRegistry.all(),
         InteractionContentRegistry.all(),
         MarkerContentRegistry.all(),
@@ -61,6 +65,7 @@ public final class DialogReferenceValidator implements ContentValidator {
   }
 
   public static List<ContentIssue> validateContent(
+      Collection<QuestDefinition> quests,
       Collection<DialogDefinition> dialogs,
       Collection<InteractionDefinition> interactions,
       Collection<MarkerDefinition> markers,
@@ -84,6 +89,7 @@ public final class DialogReferenceValidator implements ContentValidator {
             checkChoice(selected, dialogsById, contentType, contentId, fieldPath, issues);
           }
         };
+    ContentConditions.visitQuests(quests, visitor);
     ContentConditions.visitDialogs(dialogs, visitor);
     ContentConditions.visitInteractions(interactions, visitor);
     ContentConditions.visitMarkers(markers, visitor);
@@ -100,6 +106,18 @@ public final class DialogReferenceValidator implements ContentValidator {
             issues);
       }
     }
+
+    ContentActions.visitAll(
+        quests,
+        dialogs,
+        interactions,
+        interactiveStories,
+        (action, contentType, contentId, fieldPath) -> {
+          if (action instanceof OpenDialogAction openDialog) {
+            findDialog(
+                openDialog.dialogId(), dialogsById, contentType, contentId, fieldPath, issues);
+          }
+        });
     return issues;
   }
 

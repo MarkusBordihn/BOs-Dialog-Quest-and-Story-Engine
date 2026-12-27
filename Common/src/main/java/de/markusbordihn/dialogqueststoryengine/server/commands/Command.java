@@ -22,6 +22,7 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public class Command {
 
@@ -30,11 +31,19 @@ public class Command {
   protected Command() {}
 
   protected static void sendSuccessMessage(CommandSourceStack source, String message) {
-    source.sendSuccess(() -> Component.literal(message).withStyle(ChatFormatting.GREEN), false);
+    sendSuccessMessage(source, Component.literal(message));
+  }
+
+  protected static void sendSuccessMessage(CommandSourceStack source, MutableComponent message) {
+    source.sendSuccess(() -> message.withStyle(ChatFormatting.GREEN), false);
   }
 
   protected static void sendFailureMessage(CommandSourceStack source, String message) {
-    source.sendFailure(Component.literal(message).withStyle(ChatFormatting.RED));
+    sendFailureMessage(source, Component.literal(message));
+  }
+
+  protected static void sendFailureMessage(CommandSourceStack source, MutableComponent message) {
+    source.sendFailure(message.withStyle(ChatFormatting.RED));
   }
 
   protected static void sendInfoMessage(CommandSourceStack source, String message) {

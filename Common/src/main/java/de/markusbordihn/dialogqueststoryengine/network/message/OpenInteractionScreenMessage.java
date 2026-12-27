@@ -23,6 +23,7 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
+import de.markusbordihn.dialogqueststoryengine.network.C2SRateLimiter;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
 import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
@@ -59,6 +60,9 @@ public record OpenInteractionScreenMessage(UUID targetId, InteractionEventType e
 
   @Override
   public void handleServer(ServerPlayer serverPlayer) {
+    if (!C2SRateLimiter.allow(serverPlayer.getUUID())) {
+      return;
+    }
     if (!serverPlayer.hasPermissions(2)) {
       log.warn("Player {} lacks permission to open interaction screen.", serverPlayer.getName());
       return;

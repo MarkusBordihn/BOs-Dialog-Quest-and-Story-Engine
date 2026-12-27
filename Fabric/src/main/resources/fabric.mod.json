@@ -41,6 +41,7 @@
       "de.markusbordihn.dialogqueststoryengine.gametest.InteractiveStoryGameTest",
       "de.markusbordihn.dialogqueststoryengine.gametest.WandActionGameTest",
       "de.markusbordihn.dialogqueststoryengine.gametest.CommandGameTest",
+      "de.markusbordihn.dialogqueststoryengine.gametest.WandBindingValidationGameTest",
       "de.markusbordihn.dialogqueststoryengine.gametest.InteractionBindingGameTest",
       "de.markusbordihn.dialogqueststoryengine.gametest.LiveWorldGameTest"
     ]

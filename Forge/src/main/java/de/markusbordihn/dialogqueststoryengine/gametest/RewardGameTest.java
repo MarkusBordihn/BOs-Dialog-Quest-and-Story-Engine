@@ -59,4 +59,22 @@ public class RewardGameTest {
     RewardGameTestHelper.staleRevisionRejected(helper);
     helper.succeed();
   }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void claimCommandPaysOutOnce(GameTestHelper helper) {
+    RewardGameTestHelper.claimCommandPaysOutOnce(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void completionActionsRunOnceForCompletionByUuid(GameTestHelper helper) {
+    RewardGameTestHelper.completionActionsRunOnceForCompletionByUuid(helper);
+    helper.succeed();
+  }
+
+  @GameTest(template = "gametest.3x3x3")
+  public void completionActionsOfOfflinePlayerRunOnNextLogin(GameTestHelper helper) {
+    RewardGameTestHelper.completionActionsOfOfflinePlayerRunOnNextLogin(helper);
+    helper.succeed();
+  }
 }

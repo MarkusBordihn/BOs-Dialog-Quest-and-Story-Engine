@@ -43,7 +43,7 @@ class CollectItemStepTypeTest {
   @Test
   void baselineKeyIsStablePerQuestAndStep() {
     assertEquals(
-        "dqse.collect_baseline.test:quest.collect",
+        "dqse.internal.collect_baseline.test:quest.collect",
         CollectItemStepType.baselineKey(QUEST_ID, "collect"));
   }
 

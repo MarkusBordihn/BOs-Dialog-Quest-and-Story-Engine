@@ -28,11 +28,13 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.logic.FactScopeParser;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -50,22 +52,9 @@ public record SetFactAction(FactScope scope, String fact, FactValue value) imple
       ResourceLocation contentId,
       String filePath,
       List<ContentIssue> issues) {
-    if (!jsonObject.has("scope") || !jsonObject.get("scope").isJsonPrimitive()) {
-      issues.add(
-          ContentIssue.of(IssueCode.MISSING_FIELD, contentType, contentId, filePath, "scope"));
-      return Action.NOOP;
-    }
-
-    FactScope scope = FactScope.fromName(jsonObject.get("scope").getAsString());
-    if (scope == null) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              contentType,
-              contentId,
-              filePath,
-              "scope",
-              Map.of("value", jsonObject.get("scope").getAsString())));
+    Optional<FactScope> scope =
+        FactScopeParser.parse(jsonObject, contentType, contentId, filePath, issues);
+    if (scope.isEmpty()) {
       return Action.NOOP;
     }
 
@@ -102,7 +91,7 @@ public record SetFactAction(FactScope scope, String fact, FactValue value) imple
     }
 
     return new SetFactAction(
-        scope, fact, factValueFromPrimitive(valueElement.getAsJsonPrimitive()));
+        scope.get(), fact, factValueFromPrimitive(valueElement.getAsJsonPrimitive()));
   }
 
   private static FactValue factValueFromPrimitive(JsonPrimitive primitive) {

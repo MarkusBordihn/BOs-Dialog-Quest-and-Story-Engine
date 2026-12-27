@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionStore;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -57,16 +58,19 @@ public class InteractionSavedData extends SavedData {
     this.setDirty();
   }
 
-  public InteractionEntry replace(InteractionEventType previousEventType, InteractionEntry edited) {
-    InteractionEntry rederived =
-        edited.withEdits(
-            edited.interactionType(),
-            edited.label(),
-            edited.actionDataSet(),
-            edited.cancelDefaultAction());
-    this.unregister(rederived.targetId(), previousEventType);
+  public Optional<InteractionEntry> registerUnlessOccupied(
+      Optional<InteractionEventType> previousEventType, InteractionEntry edited) {
+    InteractionEntry rederived = edited.withEdits(edited.interactionType(), edited.label());
+    UUID targetId = rederived.targetId();
+    InteractionEventType eventType = rederived.eventType();
+    if (!previousEventType.equals(Optional.of(eventType))
+        && this.hasInteraction(targetId, eventType)) {
+      return Optional.empty();
+    }
+
+    previousEventType.ifPresent(previous -> this.unregister(targetId, previous));
     this.register(rederived);
-    return rederived;
+    return Optional.of(rederived);
   }
 
   public boolean unregister(UUID targetId, InteractionEventType eventType) {

@@ -20,9 +20,11 @@
 package de.markusbordihn.dialogqueststoryengine.registry;
 
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepContext;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,6 +37,10 @@ public interface QuestStepHandler {
 
   default void validate(
       ResourceLocation questId, RawQuestStep step, String filePath, List<ContentIssue> issues) {}
+
+  default Set<QuestStepTrigger> triggers(RawQuestStep step) {
+    return QuestStepTrigger.EVERY_EVENT;
+  }
 
   default void onQuestStarted(QuestStepContext context) {}
 

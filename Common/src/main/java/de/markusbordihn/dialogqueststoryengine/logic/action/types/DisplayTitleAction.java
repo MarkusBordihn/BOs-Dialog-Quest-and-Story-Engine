@@ -19,11 +19,13 @@
 
 package de.markusbordihn.dialogqueststoryengine.logic.action.types;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.text.LocalizedText;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.ToIntBiFunction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
@@ -122,17 +125,20 @@ public record DisplayTitleAction(
       }
     }
 
-    int fadeInTicks = DEFAULT_FADE_IN_TICKS;
-    int stayTicks = DEFAULT_STAY_TICKS;
-    int fadeOutTicks = DEFAULT_FADE_OUT_TICKS;
-    if (jsonObject.has(FIELD_TIMES) && jsonObject.get(FIELD_TIMES).isJsonObject()) {
-      JsonObject timesJson = jsonObject.getAsJsonObject(FIELD_TIMES);
-      fadeInTicks = readTicks(timesJson, FIELD_FADE_IN, DEFAULT_FADE_IN_TICKS);
-      stayTicks = readTicks(timesJson, FIELD_STAY, DEFAULT_STAY_TICKS);
-      fadeOutTicks = readTicks(timesJson, FIELD_FADE_OUT, DEFAULT_FADE_OUT_TICKS);
-    }
-
-    return new DisplayTitleAction(title, subtitle, mode, fadeInTicks, stayTicks, fadeOutTicks);
+    JsonObject timesJson =
+        OptionalFieldReader.object(
+                jsonObject, FIELD_TIMES, FIELD_TIMES, contentType, contentId, filePath, issues)
+            .orElseGet(JsonObject::new);
+    ToIntBiFunction<String, Integer> ticks =
+        (field, defaultTicks) ->
+            readTicks(timesJson, field, defaultTicks, contentType, contentId, filePath, issues);
+    return new DisplayTitleAction(
+        title,
+        subtitle,
+        mode,
+        ticks.applyAsInt(FIELD_FADE_IN, DEFAULT_FADE_IN_TICKS),
+        ticks.applyAsInt(FIELD_STAY, DEFAULT_STAY_TICKS),
+        ticks.applyAsInt(FIELD_FADE_OUT, DEFAULT_FADE_OUT_TICKS));
   }
 
   private static LocalizedText parseText(
@@ -172,17 +178,34 @@ public record DisplayTitleAction(
     return null;
   }
 
-  private static int readTicks(JsonObject timesJson, String field, int defaultTicks) {
-    if (!timesJson.has(field) || !timesJson.get(field).isJsonPrimitive()) {
+  private static int readTicks(
+      JsonObject timesJson,
+      String field,
+      int defaultTicks,
+      ContentType contentType,
+      ResourceLocation contentId,
+      String filePath,
+      List<ContentIssue> issues) {
+    if (!timesJson.has(field)) {
       return defaultTicks;
     }
 
-    try {
-      int ticks = timesJson.get(field).getAsInt();
-      return ticks >= 0 ? ticks : defaultTicks;
-    } catch (Exception e) {
-      return defaultTicks;
+    JsonElement element = timesJson.get(field);
+    if (element.isJsonPrimitive()
+        && element.getAsJsonPrimitive().isNumber()
+        && element.getAsInt() >= 0) {
+      return element.getAsInt();
     }
+
+    issues.add(
+        ContentIssue.of(
+            IssueCode.INVALID_FIELD_TYPE,
+            contentType,
+            contentId,
+            filePath,
+            FIELD_TIMES + "." + field,
+            Map.of("value", element.toString(), "expected", "ticks, 0 or more")));
+    return defaultTicks;
   }
 
   @Override

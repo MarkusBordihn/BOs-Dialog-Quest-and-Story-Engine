@@ -20,32 +20,27 @@
 package de.markusbordihn.dialogqueststoryengine.marker;
 
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerStatusText;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
-import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
-import de.markusbordihn.dialogqueststoryengine.logic.condition.WorldStateCondition;
 import de.markusbordihn.dialogqueststoryengine.utils.ChunkIndex;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.ChunkPos;
 
 final class MarkerIndex {
 
   private final ChunkIndex<MarkerDefinition> blockMarkers = new ChunkIndex<>();
   private final List<MarkerDefinition> entityMarkers = new ArrayList<>();
-  private final Set<WorldStateCondition> worldStateConditions = new LinkedHashSet<>();
+  private final Set<ResourceLocation> statusTextQuestIds = new HashSet<>();
 
   MarkerIndex(Iterable<MarkerDefinition> definitions) {
     for (MarkerDefinition definition : definitions) {
       definition
-          .visibilityConditions()
-          .leafConditions()
-          .filter(WorldStateCondition.class::isInstance)
-          .map(WorldStateCondition.class::cast)
-          .forEach(this.worldStateConditions::add);
+          .statusText()
+          .flatMap(MarkerStatusText::questId)
+          .ifPresent(this.statusTextQuestIds::add);
       if (definition.target() instanceof MarkerTarget.BlockTarget blockTarget) {
         this.blockMarkers.addBlock(blockTarget.dimension(), blockTarget.blockPos(), definition);
       } else {
@@ -54,16 +49,14 @@ final class MarkerIndex {
     }
   }
 
-  Set<WorldStateCondition> fulfilledWorldStateConditions(ConditionContext conditionContext) {
-    return this.worldStateConditions.stream()
-        .filter(condition -> condition.evaluate(conditionContext))
-        .collect(Collectors.toUnmodifiableSet());
+  Set<ResourceLocation> statusTextQuestIds() {
+    return this.statusTextQuestIds;
   }
 
-  List<MarkerDefinition> markersNear(
-      ResourceLocation dimension, ChunkPos chunkPos, int chunkRadius) {
+  List<MarkerDefinition> markersIn(MarkerArea area) {
     List<MarkerDefinition> markers = new ArrayList<>(this.entityMarkers);
-    this.blockMarkers.forEachCandidateNear(dimension, chunkPos, chunkRadius, markers::add);
+    this.blockMarkers.forEachCandidateNear(
+        area.dimension(), area.chunkPos(), area.chunkRadius(), markers::add);
     return markers;
   }
 }

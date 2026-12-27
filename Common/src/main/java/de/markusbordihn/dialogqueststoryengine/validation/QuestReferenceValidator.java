@@ -25,18 +25,14 @@ import de.markusbordihn.dialogqueststoryengine.content.marker.MarkerContentRegis
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.content.story.InteractiveStoryContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
-import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogChoiceDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogDefinition;
-import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
-import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryChoice;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
 import de.markusbordihn.dialogqueststoryengine.logic.action.Action;
-import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.AdvanceQuestStepAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.CompleteQuestAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.FailQuestAction;
@@ -79,58 +75,18 @@ public class QuestReferenceValidator implements ContentValidator {
     quests.forEach(definition -> questsById.put(definition.id(), definition));
 
     List<ContentIssue> issues = new ArrayList<>();
-    for (QuestDefinition definition : quests) {
-      checkActions(
-          definition.onComplete(),
-          questsById,
-          ContentType.QUEST,
-          definition.id(),
-          "on_complete",
-          issues);
-    }
-
-    for (DialogDefinition dialog : dialogs) {
-      for (DialogNodeDefinition node : dialog.nodes().values()) {
-        for (DialogChoiceDefinition choice : node.choices()) {
-          String fieldPath = "nodes." + node.id() + ".choices." + choice.id();
-          checkActions(
-              choice.actions(), questsById, ContentType.DIALOG, dialog.id(), fieldPath, issues);
-        }
-      }
-    }
-
-    for (InteractionDefinition interaction : interactions) {
-      checkActions(
-          interaction.actions(),
-          questsById,
-          ContentType.INTERACTION,
-          interaction.id(),
-          "actions",
-          issues);
-    }
-
-    for (InteractiveStoryDefinition story : interactiveStories) {
-      checkActions(
-          story.onOpen(),
-          questsById,
-          ContentType.INTERACTIVE_STORY,
-          story.id(),
-          "on_open",
-          issues);
-      for (InteractiveStoryChoice choice : story.choices()) {
-        checkActions(
-            choice.actions(),
-            questsById,
-            ContentType.INTERACTIVE_STORY,
-            story.id(),
-            "choices." + choice.id(),
-            issues);
-      }
-    }
+    ContentActions.visitAll(
+        quests,
+        dialogs,
+        interactions,
+        interactiveStories,
+        (action, contentType, contentId, fieldPath) ->
+            checkAction(action, questsById, contentType, contentId, fieldPath, issues));
 
     ContentConditions.ConditionVisitor visitor =
         (condition, contentType, contentId, fieldPath) ->
             checkCondition(condition, questsById, contentType, contentId, fieldPath, issues);
+    ContentConditions.visitQuests(quests, visitor);
     ContentConditions.visitDialogs(dialogs, visitor);
     ContentConditions.visitInteractions(interactions, visitor);
     ContentConditions.visitMarkers(markers, visitor);
@@ -138,33 +94,31 @@ public class QuestReferenceValidator implements ContentValidator {
     return issues;
   }
 
-  private static void checkActions(
-      ActionList actionList,
+  private static void checkAction(
+      Action action,
       Map<ResourceLocation, QuestDefinition> questsById,
       ContentType contentType,
       ResourceLocation contentId,
       String fieldPath,
       List<ContentIssue> issues) {
-    for (Action action : actionList.actions()) {
-      if (action instanceof StartQuestAction startQuestAction) {
-        checkQuestReference(
-            startQuestAction.questId(), questsById, contentType, contentId, fieldPath, issues);
-      } else if (action instanceof CompleteQuestAction completeQuestAction) {
-        checkQuestReference(
-            completeQuestAction.questId(), questsById, contentType, contentId, fieldPath, issues);
-      } else if (action instanceof FailQuestAction failQuestAction) {
-        checkQuestReference(
-            failQuestAction.questId(), questsById, contentType, contentId, fieldPath, issues);
-      } else if (action instanceof AdvanceQuestStepAction advanceQuestStepAction) {
-        checkStepReference(
-            advanceQuestStepAction.questId(),
-            advanceQuestStepAction.stepId(),
-            questsById,
-            contentType,
-            contentId,
-            fieldPath,
-            issues);
-      }
+    if (action instanceof StartQuestAction startQuestAction) {
+      checkQuestReference(
+          startQuestAction.questId(), questsById, contentType, contentId, fieldPath, issues);
+    } else if (action instanceof CompleteQuestAction completeQuestAction) {
+      checkQuestReference(
+          completeQuestAction.questId(), questsById, contentType, contentId, fieldPath, issues);
+    } else if (action instanceof FailQuestAction failQuestAction) {
+      checkQuestReference(
+          failQuestAction.questId(), questsById, contentType, contentId, fieldPath, issues);
+    } else if (action instanceof AdvanceQuestStepAction advanceQuestStepAction) {
+      checkStepReference(
+          advanceQuestStepAction.questId(),
+          advanceQuestStepAction.stepId(),
+          questsById,
+          contentType,
+          contentId,
+          fieldPath,
+          issues);
     }
   }
 

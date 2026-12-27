@@ -23,9 +23,11 @@ import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public record StoryReadCondition(ResourceLocation storyId) implements Condition {
@@ -42,6 +44,11 @@ public record StoryReadCondition(ResourceLocation storyId) implements Condition 
     ResourceLocation storyId =
         StoryConditionFields.parseStory(json, contentType, id, filePath, issues);
     return storyId == null ? Condition.NEVER : new StoryReadCondition(storyId);
+  }
+
+  @Override
+  public Set<StateDependency> dependencies() {
+    return Set.of(new StateDependency.Story(this.storyId));
   }
 
   @Override

@@ -22,34 +22,29 @@ package de.markusbordihn.dialogqueststoryengine.state;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.RewardClaimState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 
 public final class QuestProgress {
 
   private final Map<String, StepProgress> steps;
   private QuestState state;
   private int revision;
-  private int lastRewardedRevision;
+  private boolean completionActionsApplied;
   private RewardClaimState rewardClaimState = RewardClaimState.NONE;
+  private PlayerState owner;
+  private ResourceLocation questId;
 
   public QuestProgress(QuestState state) {
-    this.state = state;
-    this.revision = 0;
-    this.lastRewardedRevision = -1;
-    this.steps = new LinkedHashMap<>();
+    this(state, 0, Map.of());
   }
 
   public QuestProgress(QuestState state, int revision, Map<String, StepProgress> steps) {
-    this(state, revision, -1, steps);
-  }
-
-  public QuestProgress(
-      QuestState state, int revision, int lastRewardedRevision, Map<String, StepProgress> steps) {
     this.state = state;
     this.revision = revision;
-    this.lastRewardedRevision = lastRewardedRevision;
     this.steps = new LinkedHashMap<>(steps);
   }
 
@@ -61,26 +56,45 @@ public final class QuestProgress {
     return this.revision;
   }
 
-  public int lastRewardedRevision() {
-    return this.lastRewardedRevision;
+  public boolean completionActionsApplied() {
+    return this.completionActionsApplied;
   }
 
   public Map<String, StepProgress> steps() {
     return Collections.unmodifiableMap(this.steps);
   }
 
+  void attachTo(PlayerState owner, ResourceLocation questId) {
+    this.owner = owner;
+    this.questId = questId;
+  }
+
+  void detach() {
+    this.owner = null;
+  }
+
   public void setState(QuestState newState) {
     this.state = newState;
     this.bump();
+    if (this.owner != null) {
+      this.owner.recordChange(new StateDependency.Quest(this.questId));
+    }
   }
 
   public void putStep(String stepId, StepProgress stepProgress) {
-    this.steps.put(stepId, stepProgress);
+    StepProgress previous = this.steps.put(stepId, stepProgress);
     this.bump();
+    if (this.owner != null) {
+      boolean sameStepState = previous != null && previous.state() == stepProgress.state();
+      this.owner.recordChange(
+          sameStepState
+              ? new StateDependency.QuestStepProgress(this.questId)
+              : new StateDependency.QuestSteps(this.questId));
+    }
   }
 
-  public void setLastRewardedRevision(int revision) {
-    this.lastRewardedRevision = revision;
+  public void setCompletionActionsApplied(boolean completionActionsApplied) {
+    this.completionActionsApplied = completionActionsApplied;
   }
 
   public RewardClaimState rewardClaimState() {
@@ -99,8 +113,7 @@ public final class QuestProgress {
   public StepProgress incrementStep(String stepId, int delta) {
     StepProgress current = this.steps.getOrDefault(stepId, StepProgress.locked());
     StepProgress updated = current.withProgress(current.progress() + delta);
-    this.steps.put(stepId, updated);
-    this.bump();
+    this.putStep(stepId, updated);
     return updated;
   }
 

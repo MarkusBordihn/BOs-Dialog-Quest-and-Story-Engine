@@ -27,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.data.dialog.DialogNodeVariant;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.DialogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.content.InteractionDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
+import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryChoice;
 import de.markusbordihn.dialogqueststoryengine.data.story.InteractiveStoryDefinition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
@@ -37,6 +38,17 @@ import net.minecraft.resources.ResourceLocation;
 final class ContentConditions {
 
   private ContentConditions() {}
+
+  static void visitQuests(Collection<QuestDefinition> quests, ConditionVisitor visitor) {
+    for (QuestDefinition quest : quests) {
+      quest
+          .logic()
+          .visibilityCondition()
+          .ifPresent(
+              visibility ->
+                  visit(visibility, ContentType.QUEST, quest.id(), "logic.visibility", visitor));
+    }
+  }
 
   static void visitDialogs(Collection<DialogDefinition> dialogs, ConditionVisitor visitor) {
     for (DialogDefinition dialog : dialogs) {

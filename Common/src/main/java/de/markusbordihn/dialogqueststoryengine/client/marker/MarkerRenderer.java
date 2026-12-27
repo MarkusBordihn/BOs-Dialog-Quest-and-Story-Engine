@@ -30,15 +30,13 @@ import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
@@ -51,6 +49,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class MarkerRenderer {
@@ -62,10 +61,12 @@ public final class MarkerRenderer {
   private static final double STATUS_TEXT_OFFSET_Y = 0.25;
   private static final int STATUS_TEXT_DEFAULT_COLOR = 0xFFFFFFFF;
   private static final int STATUS_TEXT_BACKGROUND_COLOR = 0x80000000;
+  private static final double VISIBLE_EXTENT = 4.0;
 
   private MarkerRenderer() {}
 
-  public static void renderMarkers(PoseStack poseStack, Camera camera, float partialTick) {
+  public static void renderMarkers(
+      PoseStack poseStack, Camera camera, Frustum frustum, float partialTick) {
     Minecraft minecraft = Minecraft.getInstance();
     if (minecraft.player == null
         || minecraft.level == null
@@ -79,9 +80,7 @@ public final class MarkerRenderer {
     }
 
     ResourceLocation currentDimension = minecraft.level.dimension().location();
-    Map<UUID, Entity> entitiesByUuid = new HashMap<>();
-    Map<ResourceLocation, List<Entity>> entitiesByType = new HashMap<>();
-    collectRenderedEntities(minecraft, markers, entitiesByUuid, entitiesByType);
+    MarkerEntityLookup.resolveOncePerTick(minecraft.level, markers);
 
     Vec3 cameraPosition = camera.getPosition();
     double maxDistanceSquared =
@@ -89,10 +88,9 @@ public final class MarkerRenderer {
 
     List<MarkerRenderJob> renderJobs = new ArrayList<>();
     for (ClientMarker marker : markers) {
-      for (Vec3 anchor :
-          resolveAnchors(marker, currentDimension, entitiesByUuid, entitiesByType)) {
+      for (Vec3 anchor : resolveAnchors(marker, currentDimension)) {
         double distanceSquared = anchor.distanceToSqr(cameraPosition);
-        if (distanceSquared <= maxDistanceSquared) {
+        if (distanceSquared <= maxDistanceSquared && isInView(frustum, marker, anchor)) {
           renderJobs.add(new MarkerRenderJob(marker, anchor, distanceSquared));
         }
       }
@@ -119,54 +117,28 @@ public final class MarkerRenderer {
     bufferSource.endBatch();
   }
 
-  private static void collectRenderedEntities(
-      Minecraft minecraft,
-      List<ClientMarker> markers,
-      Map<UUID, Entity> entitiesByUuid,
-      Map<ResourceLocation, List<Entity>> entitiesByType) {
-    boolean hasEntityMarkers = false;
-    for (ClientMarker marker : markers) {
-      if (!(marker.target() instanceof MarkerTarget.BlockTarget)) {
-        hasEntityMarkers = true;
-        break;
-      }
-    }
-    if (!hasEntityMarkers) {
-      return;
+  private static boolean isInView(Frustum frustum, ClientMarker marker, Vec3 anchor) {
+    if (frustum == null) {
+      return true;
     }
 
-    for (Entity entity : minecraft.level.entitiesForRendering()) {
-      if (entity == minecraft.player) {
-        continue;
-      }
-      entitiesByUuid.put(entity.getUUID(), entity);
-      ResourceLocation entityTypeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-      entitiesByType.computeIfAbsent(entityTypeId, typeId -> new ArrayList<>()).add(entity);
-    }
+    double extent = VISIBLE_EXTENT * Math.max(1.0, marker.appearance().scale());
+    return frustum.isVisible(new AABB(anchor, anchor).inflate(extent));
   }
 
   private static List<Vec3> resolveAnchors(
-      ClientMarker marker,
-      ResourceLocation currentDimension,
-      Map<UUID, Entity> entitiesByUuid,
-      Map<ResourceLocation, List<Entity>> entitiesByType) {
+      ClientMarker marker, ResourceLocation currentDimension) {
     MarkerAppearance appearance = marker.appearance();
-    if (marker.target() instanceof MarkerTarget.EntityTarget entityTarget) {
-      Entity entity = entitiesByUuid.get(entityTarget.entityId());
-      return entity != null ? List.of(entityAnchor(entity, appearance)) : List.of();
-    }
-
-    if (marker.target() instanceof MarkerTarget.EntityTypeTarget entityTypeTarget) {
-      List<Entity> entities =
-          entitiesByType.getOrDefault(entityTypeTarget.entityTypeId(), List.of());
-      List<Vec3> anchors = new ArrayList<>(entities.size());
-      for (Entity entity : entities) {
-        anchors.add(entityAnchor(entity, appearance));
+    if (!(marker.target() instanceof MarkerTarget.BlockTarget blockTarget)) {
+      List<Vec3> anchors = new ArrayList<>();
+      for (Entity entity : MarkerEntityLookup.entitiesOf(marker.target())) {
+        if (!entity.isRemoved()) {
+          anchors.add(entityAnchor(entity, appearance));
+        }
       }
       return anchors;
     }
 
-    MarkerTarget.BlockTarget blockTarget = (MarkerTarget.BlockTarget) marker.target();
     if (!blockTarget.dimension().equals(currentDimension)) {
       return List.of();
     }
@@ -308,9 +280,9 @@ public final class MarkerRenderer {
   }
 
   private static StepProgress stepProgressFor(ResourceLocation questId, String stepId) {
-    ClientProgressState.ClientQuestProgress questProgress =
-        ClientProgressState.quests().get(questId);
-    return questProgress != null ? questProgress.steps().get(stepId) : null;
+    return ClientProgressState.quest(questId)
+        .map(questProgress -> questProgress.steps().get(stepId))
+        .orElse(null);
   }
 
   private record MarkerRenderJob(ClientMarker marker, Vec3 anchor, double distanceSquared) {}

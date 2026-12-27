@@ -50,30 +50,25 @@ final class QuestRewardParser {
 
   static RewardSection parseRewards(
       JsonObject jsonObject, ResourceLocation id, String filePath, List<ContentIssue> issues) {
-    if (!jsonObject.has(FIELD_REWARDS)) {
+    Optional<JsonObject> rewards =
+        OptionalFieldReader.object(
+            jsonObject, FIELD_REWARDS, FIELD_REWARDS, ContentType.QUEST, id, filePath, issues);
+    if (rewards.isEmpty()) {
       return RewardSection.EMPTY;
     }
 
-    if (!jsonObject.get(FIELD_REWARDS).isJsonObject()) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              ContentType.QUEST,
-              id,
-              filePath,
-              FIELD_REWARDS,
-              Map.of("expected", "object")));
-      return RewardSection.EMPTY;
-    }
-
-    JsonObject rewardsJson = jsonObject.getAsJsonObject(FIELD_REWARDS);
-    RewardClaimMode claimMode = RewardClaimMode.AUTOMATIC;
-    if (rewardsJson.has(FIELD_CLAIM_MODE) && rewardsJson.get(FIELD_CLAIM_MODE).isJsonPrimitive()) {
-      claimMode =
-          RewardClaimMode.fromKey(rewardsJson.get(FIELD_CLAIM_MODE).getAsString())
-              .orElse(RewardClaimMode.AUTOMATIC);
-    }
-
+    JsonObject rewardsJson = rewards.get();
+    RewardClaimMode claimMode =
+        OptionalFieldReader.enumValue(
+                rewardsJson,
+                FIELD_CLAIM_MODE,
+                FIELD_REWARDS + "." + FIELD_CLAIM_MODE,
+                RewardClaimMode.class,
+                ContentType.QUEST,
+                id,
+                filePath,
+                issues)
+            .orElse(RewardClaimMode.AUTOMATIC);
     Optional<String> titleKey =
         OptionalFieldReader.string(
             rewardsJson,
@@ -100,13 +95,12 @@ final class QuestRewardParser {
   private static List<RewardEntry> parseRewardEntries(
       JsonObject rewardsJson, ResourceLocation id, String filePath, List<ContentIssue> issues) {
     List<RewardEntry> entries = new ArrayList<>();
-    if (!rewardsJson.has(FIELD_ENTRIES) || !rewardsJson.get(FIELD_ENTRIES).isJsonArray()) {
-      return entries;
-    }
-
-    JsonArray array = rewardsJson.getAsJsonArray(FIELD_ENTRIES);
+    String entriesPath = FIELD_REWARDS + "." + FIELD_ENTRIES;
+    JsonArray array =
+        OptionalFieldReader.array(
+            rewardsJson, FIELD_ENTRIES, entriesPath, ContentType.QUEST, id, filePath, issues);
     for (int i = 0; i < array.size(); i++) {
-      String entryPath = FIELD_REWARDS + "." + FIELD_ENTRIES + "[" + i + "]";
+      String entryPath = entriesPath + "[" + i + "]";
       JsonElement element = array.get(i);
       if (!element.isJsonObject()) {
         issues.add(

@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.data.action;
 
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
+import io.netty.handler.codec.DecoderException;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -30,6 +31,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 
 public class ActionDataSet {
+
+  public static final int MAXIMUM_ACTIONS = 64;
 
   private static final String TAG_ACTIONS = "Actions";
 
@@ -56,7 +59,12 @@ public class ActionDataSet {
 
   public static ActionDataSet readFromBuffer(FriendlyByteBuf buffer) {
     int count = buffer.readInt();
-    LinkedHashSet<ActionDataEntry> loaded = new LinkedHashSet<>(count);
+    if (count < 0 || count > MAXIMUM_ACTIONS) {
+      throw new DecoderException(
+          "Action count " + count + " is outside of 0 to " + MAXIMUM_ACTIONS);
+    }
+
+    LinkedHashSet<ActionDataEntry> loaded = new LinkedHashSet<>();
     for (int i = 0; i < count; i++) {
       loaded.add(ActionDataEntry.readFromBuffer(buffer));
     }

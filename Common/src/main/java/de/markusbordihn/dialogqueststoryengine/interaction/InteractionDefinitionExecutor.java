@@ -32,6 +32,7 @@ import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionalCandidate;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
+import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import java.util.List;
@@ -47,7 +48,6 @@ import org.apache.logging.log4j.Logger;
 public final class InteractionDefinitionExecutor {
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
-  private static final String ONCE_FACT_PREFIX = "dqse.interaction_once.";
 
   private InteractionDefinitionExecutor() {}
 
@@ -129,6 +129,9 @@ public final class InteractionDefinitionExecutor {
   }
 
   public static String onceFactKey(ResourceLocation definitionId) {
-    return ONCE_FACT_PREFIX + definitionId.getNamespace() + "." + definitionId.getPath();
+    return DialogMemoryKeys.INTERACTION_ONCE_PREFIX
+        + definitionId.getNamespace()
+        + "."
+        + definitionId.getPath();
   }
 }

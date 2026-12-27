@@ -10,7 +10,7 @@
     "logical_height",
     "areas"
   ],
-  "additionalProperties": false,
+  "additionalProperties": false, "patternProperties": {"^[_$]": {}},
   "properties": {
     "$schema": {"type": "string"},
     "schema": {"type": "integer", "const": 1},
@@ -81,7 +81,7 @@
     "area": {
       "type": "object",
       "required": ["x", "y", "width", "height"],
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "x": {"type": "integer"},
         "y": {"type": "integer"},
@@ -92,7 +92,7 @@
     "sprite": {
       "type": "object",
       "required": ["texture", "texture_width", "texture_height", "source_width", "source_height"],
-      "additionalProperties": false,
+      "additionalProperties": false, "patternProperties": {"^[_$]": {}},
       "properties": {
         "texture": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
         "texture_width": {"type": "integer", "minimum": 1},
@@ -107,7 +107,7 @@
             {"type": "integer", "minimum": 0},
             {
               "type": "object",
-              "additionalProperties": false,
+              "additionalProperties": false, "patternProperties": {"^[_$]": {}},
               "properties": {
                 "left": {"type": "integer", "minimum": 0},
                 "top": {"type": "integer", "minimum": 0},

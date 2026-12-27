@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dialogqueststoryengine.config;
 
-import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -84,15 +83,6 @@ public final class SecurityConfig extends Config {
   }
 
   public static int getDefaultCommandPermissionLevel() {
-    return defaultCommandPermissionLevel;
-  }
-
-  public static int parsePermissionLevel(JsonObject jsonObject) {
-    String field = jsonObject.has("permission_level") ? "permission_level" : "permission";
-    if (jsonObject.has(field) && jsonObject.get(field).isJsonPrimitive()) {
-      return Math.max(0, Math.min(4, jsonObject.get(field).getAsInt()));
-    }
-
     return defaultCommandPermissionLevel;
   }
 

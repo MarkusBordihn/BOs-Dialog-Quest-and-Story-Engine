@@ -30,6 +30,7 @@ public record DialogMemoryKeys(UnaryOperator<String> hash) {
 
   public static final String INTERNAL_PREFIX = "dqse.internal.";
   public static final String DIALOG_PREFIX = INTERNAL_PREFIX + "dialog.";
+  public static final String INTERACTION_ONCE_PREFIX = INTERNAL_PREFIX + "interaction_once.";
   public static final DialogMemoryKeys DEFAULT =
       new DialogMemoryKeys(DialogMemoryKeys::truncatedSha256);
 

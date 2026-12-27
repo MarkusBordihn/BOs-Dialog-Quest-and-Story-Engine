@@ -2,34 +2,101 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "dqse://schemas/player_state",
   "title": "Dialog, Quest and Story Engine Player State",
-  "description": "Serialized per-player progress data managed by Dialog, Quest and Story Engine",
+  "description": "Structure of the NBT compound 'dialog_quest_and_story_engine' in a player data file",
   "type": "object",
-  "required": ["schema", "player_uuid"],
+  "required": ["schema", "player_uuid", "facts", "quests", "stories"],
   "additionalProperties": false,
   "properties": {
-    "$schema": {"type": "string"},
     "schema": {"type": "integer", "const": 1},
     "player_uuid": {
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
-    "quest_progress": {
+    "facts": {"type": "array", "items": {"$ref": "#/definitions/fact"}},
+    "quests": {"type": "array", "items": {"$ref": "#/definitions/quest"}},
+    "stories": {
       "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "status": {"type": "string", "enum": ["active", "completed", "failed"]},
-          "completed_steps": {"type": "array", "items": {"type": "string"}}
+      "required": ["unlocked", "read", "story_revision"],
+      "additionalProperties": false,
+      "properties": {
+        "unlocked": {"type": "array", "items": {"$ref": "#/definitions/story"}},
+        "read": {"type": "array", "items": {"$ref": "#/definitions/story"}},
+        "story_revision": {"type": "integer"}
+      }
+    },
+    "tracked_quest_id": {"$ref": "#/definitions/resourceLocation"}
+  },
+  "definitions": {
+    "resourceLocation": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"},
+    "fact": {
+      "type": "object",
+      "required": ["scope", "key", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "scope": {"type": "string", "enum": ["PLAYER", "WORLD", "SERVER", "PARTY", "PROFILE"]},
+        "key": {"type": "string", "minLength": 1},
+        "value": {
+          "type": "object",
+          "required": ["type", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["BOOLEAN", "LONG", "DOUBLE", "STRING", "RESOURCE_LOCATION"]
+            },
+            "value": {
+              "type": ["string", "number"],
+              "description": "BOOLEAN is stored as the NBT byte 0 or 1"
+            }
+          }
         }
       }
     },
-    "story_flags": {
+    "quest": {
       "type": "object",
-      "additionalProperties": {"type": "boolean"}
+      "required": [
+        "quest_id",
+        "quest_state",
+        "quest_revision",
+        "quest_completion_actions_applied",
+        "quest_reward_claim_state",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "quest_id": {"$ref": "#/definitions/resourceLocation"},
+        "quest_state": {
+          "type": "string",
+          "enum": ["NOT_STARTED", "ACTIVE", "COMPLETED", "FAILED"]
+        },
+        "quest_revision": {"type": "integer"},
+        "quest_completion_actions_applied": {"type": "integer", "enum": [0, 1]},
+        "quest_reward_claim_state": {
+          "type": "string",
+          "enum": ["NONE", "AVAILABLE", "CLAIMED"]
+        },
+        "steps": {"type": "array", "items": {"$ref": "#/definitions/step"}}
+      }
     },
-    "triggered_once": {
-      "type": "array",
-      "items": {"type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$"}
+    "step": {
+      "type": "object",
+      "required": ["step_id", "step_state", "step_progress", "step_required"],
+      "additionalProperties": false,
+      "properties": {
+        "step_id": {"type": "string", "minLength": 1},
+        "step_state": {
+          "type": "string",
+          "enum": ["LOCKED", "ACTIVE", "COMPLETED", "FAILED", "SKIPPED", "HIDDEN"]
+        },
+        "step_progress": {"type": "integer", "minimum": 0},
+        "step_required": {"type": "integer", "minimum": 0}
+      }
+    },
+    "story": {
+      "type": "object",
+      "required": ["story_id"],
+      "additionalProperties": false,
+      "properties": {"story_id": {"$ref": "#/definitions/resourceLocation"}}
     }
   }
 }

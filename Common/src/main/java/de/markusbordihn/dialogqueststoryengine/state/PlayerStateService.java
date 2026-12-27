@@ -23,8 +23,10 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.data.state.PlayerStateLoadResult;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestChangeResult;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,8 +43,28 @@ public final class PlayerStateService {
 
   private PlayerStateService() {}
 
-  public static void onPlayerDataLoaded(UUID playerUuid, CompoundTag nbt) {
-    PlayerState playerState = PlayerStateCodec.fromNbt(nbt, playerUuid);
+  public static PlayerStateLoadResult onPlayerDataLoaded(UUID playerUuid, CompoundTag nbt) {
+    PlayerStateLoadResult result = PlayerStateLoadResult.LOADED;
+    PlayerState playerState;
+    try {
+      if (PlayerStateCodec.hasNewerSchema(nbt)) {
+        log.error(
+            "{} Refused player state for {}: it was saved by a newer mod version.",
+            Constants.LOG_PREFIX,
+            playerUuid);
+        return PlayerStateLoadResult.NEWER_SCHEMA;
+      }
+      playerState = PlayerStateCodec.fromNbt(nbt, playerUuid);
+    } catch (RuntimeException exception) {
+      log.error(
+          "{} Failed to decode player state for {}, starting with an empty state: {}",
+          Constants.LOG_PREFIX,
+          playerUuid,
+          exception.getMessage());
+      result = PlayerStateLoadResult.UNDECODABLE;
+      playerState = new PlayerState(playerUuid);
+    }
+
     PlayerState retainedState = cache.get(playerUuid);
     if (retainedState != null && retainedState.isDirty()) {
       log.warn(
@@ -55,6 +77,7 @@ public final class PlayerStateService {
     }
     PlayerStateEvents.firePlayerStateLoaded(playerUuid, playerState);
     log.debug("{} Loaded player state for {}.", Constants.LOG_PREFIX, playerUuid);
+    return result;
   }
 
   public static CompoundTag getPlayerDataForSave(UUID playerUuid) {
@@ -135,6 +158,10 @@ public final class PlayerStateService {
 
   public static void setFact(
       PlayerState playerState, FactScope scope, String key, FactValue value) {
+    if (value.equals(playerState.getFact(scope, key))) {
+      return;
+    }
+
     playerState.setFact(scope, key, value);
     PlayerStateEvents.fireFactChanged(playerState.playerUuid(), scope, key, value);
   }
@@ -160,5 +187,15 @@ public final class PlayerStateService {
     playerState.removeFact(scope, key);
     PlayerStateEvents.fireFactChanged(playerState.playerUuid(), scope, key, null);
     return true;
+  }
+
+  public static int removeFactsWithPrefix(
+      PlayerState playerState, FactScope scope, String keyPrefix) {
+    List<String> matchingKeys =
+        playerState.factsForScope(scope).keySet().stream()
+            .filter(key -> key.startsWith(keyPrefix))
+            .toList();
+    matchingKeys.forEach(key -> removeFact(playerState, scope, key));
+    return matchingKeys.size();
   }
 }

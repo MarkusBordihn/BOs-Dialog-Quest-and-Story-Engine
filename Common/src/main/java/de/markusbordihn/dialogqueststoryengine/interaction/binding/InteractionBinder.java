@@ -20,11 +20,14 @@
 package de.markusbordihn.dialogqueststoryengine.interaction.binding;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.block.HolopadBlock;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.interaction.binding.BindManager.BindContext;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -102,7 +105,36 @@ public final class InteractionBinder {
                   bindContext.type(),
                   bindContext.label(),
                   dimension);
-      data.register(entry);
+      if (!isApplicable(player, bindContext.type(), targetKind, blockPos)) {
+        player.sendSystemMessage(
+            Component.literal(
+                    "\u2716 The type "
+                        + bindContext.type().key()
+                        + " does not work on "
+                        + targetKind
+                        + locationString(blockPos)
+                        + ".")
+                .withStyle(ChatFormatting.RED));
+        return;
+      }
+
+      if (data.registerUnlessOccupied(Optional.empty(), entry).isEmpty()) {
+        player.sendSystemMessage(
+            Component.literal(
+                    "\u2716 "
+                        + targetKind
+                        + locationString(blockPos)
+                        + " already has the "
+                        + entry.eventType().resourceLocation().getPath()
+                        + " trigger '"
+                        + data.getInteraction(targetId, entry.eventType()).label()
+                        + "'. Remove it first with /dqse unbind "
+                        + bindContext.type().key()
+                        + ".")
+                .withStyle(ChatFormatting.RED));
+        return;
+      }
+
       player.sendSystemMessage(
           Component.literal(
                   "\u2714 Registered "
@@ -116,6 +148,14 @@ public final class InteractionBinder {
               .withStyle(ChatFormatting.GREEN));
       log.info("Player {} registered trigger: {}", player.getName().getString(), entry);
     }
+  }
+
+  private static boolean isApplicable(
+      ServerPlayer player, InteractionType type, TargetKind targetKind, BlockPos blockPos) {
+    boolean isHolopad =
+        blockPos != null
+            && player.level().getBlockState(blockPos).getBlock() instanceof HolopadBlock;
+    return type.isApplicableTo(targetKind, isHolopad);
   }
 
   private static String locationString(BlockPos blockPos) {

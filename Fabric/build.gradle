@@ -10,6 +10,13 @@ base {
   archivesName = "${project.mod_id}-fabric-${project.minecraft_version}"
 }
 
+sourceSets {
+  benchmark {
+    compileClasspath += main.compileClasspath + main.output
+    runtimeClasspath += main.runtimeClasspath + main.output
+  }
+}
+
 dependencies {
   minecraft "com.mojang:minecraft:${minecraft_version}"
   mappings loom.officialMojangMappings()
@@ -73,6 +80,16 @@ loom {
       name "Game Test"
       vmArg "-Dfabric-api.gametest"
     }
+    benchmark {
+      server()
+      source sourceSets.benchmark
+      setConfigName("Quest Benchmark")
+      ideConfigGenerated(false)
+      runDir("run/benchmark")
+      vmArg "-Dfabric-api.gametest"
+      vmArg "-Xmx4G"
+      property("dqse.benchmark.result", findProperty("benchmarkResult") ?: "benchmark.csv")
+    }
   }
 }
 
@@ -85,7 +102,7 @@ processResources {
   }
 }
 
-tasks.withType(JavaCompile).configureEach {
+tasks.withType(JavaCompile).matching { it.name != 'compileBenchmarkJava' }.configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
 

@@ -59,7 +59,9 @@ public record RunCommandAction(String command, int permissionLevel) implements A
       return Action.NOOP;
     }
 
-    return new RunCommandAction(command, SecurityConfig.parsePermissionLevel(jsonObject));
+    return CommandPermissionLevel.parse(jsonObject, contentType, contentId, filePath, issues)
+        .<Action>map(level -> new RunCommandAction(command, level))
+        .orElse(Action.NOOP);
   }
 
   @Override

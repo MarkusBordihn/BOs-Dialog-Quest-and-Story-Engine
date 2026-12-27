@@ -19,12 +19,13 @@
 
 package de.markusbordihn.dialogqueststoryengine.client.screen.ui.components;
 
-import de.markusbordihn.dialogqueststoryengine.client.screen.MainScreen;
+import de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.VanillaWidgetView;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.Widget;
 import de.markusbordihn.dialogqueststoryengine.client.screen.ui.color.ColorPalette;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,6 +38,7 @@ public class BreadcrumbBar extends Widget {
   private static final String SEPARATOR = " > ";
   private final List<Segment> ancestors;
   private final String currentLabel;
+  private final Consumer<Segment> openSegmentAction;
   private final List<int[]> segmentBounds = new ArrayList<>();
   private final HomeButton homeButton;
   private final CloseButton closeButton;
@@ -47,11 +49,14 @@ public class BreadcrumbBar extends Widget {
       int width,
       List<Segment> ancestors,
       String currentLabel,
+      Consumer<Segment> openSegmentAction,
+      Runnable homeAction,
       Runnable closeAllAction) {
     super(posX, posY, width, 16);
-    this.ancestors = ancestors != null ? ancestors : List.of();
+    this.ancestors = ancestors;
     this.currentLabel = currentLabel;
-    this.homeButton = new HomeButton(0, 0, MainScreen::open);
+    this.openSegmentAction = openSegmentAction;
+    this.homeButton = new HomeButton(0, 0, homeAction);
     this.closeButton = new CloseButton(0, 0, closeAllAction);
   }
 
@@ -151,10 +156,7 @@ public class BreadcrumbBar extends Widget {
     for (int i = 0; i < this.segmentBounds.size() && i < this.ancestors.size(); i++) {
       int[] bounds = this.segmentBounds.get(i);
       if (mouseX >= bounds[0] && mouseX < bounds[1] && mouseY >= y && mouseY < y + this.height) {
-        Runnable action = this.ancestors.get(i).action;
-        if (action != null) {
-          action.run();
-        }
+        this.openSegmentAction.accept(this.ancestors.get(i));
         return true;
       }
     }
@@ -171,5 +173,10 @@ public class BreadcrumbBar extends Widget {
     return this.closeButton.mouseReleased(mouseX, mouseY, button);
   }
 
-  public record Segment(String label, Runnable action) {}
+  public record Segment(String label, Runnable action, BaseScreen targetScreen) {
+
+    public Segment(String label, Runnable action) {
+      this(label, action, null);
+    }
+  }
 }

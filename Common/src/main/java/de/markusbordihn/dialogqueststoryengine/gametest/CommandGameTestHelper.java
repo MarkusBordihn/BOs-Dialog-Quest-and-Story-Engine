@@ -24,24 +24,33 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.tree.CommandNode;
 import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
+import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.MarkerSavedData;
+import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.interaction.InteractionDefinitionExecutor;
 import de.markusbordihn.dialogqueststoryengine.interaction.InteractionEvents;
 import de.markusbordihn.dialogqueststoryengine.network.message.OpenOverviewScreenMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.SyncInteractionDataMessage;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.DialogSessionPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.OpenStorySessionPacket;
+import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.story.OpenClientStoryPacket;
 import de.markusbordihn.dialogqueststoryengine.session.SessionManager;
 import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
+import de.markusbordihn.dialogqueststoryengine.state.QuestProgressSync;
 import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -82,8 +91,16 @@ public final class CommandGameTestHelper {
               .getDispatcher()
               .getRoot()
               .getChild(Constants.MOD_COMMAND);
-      environment.assertTrue("Commands are registered", !root.getChildren().isEmpty());
-      for (CommandNode<CommandSourceStack> command : root.getChildren()) {
+      CommandNode<CommandSourceStack> quest = root.getChild("quest");
+      CommandNode<CommandSourceStack> claim = quest.getChild("claim");
+      environment.assertTrue("Players can claim their rewards", claim.canUse(source));
+
+      List<CommandNode<CommandSourceStack>> operatorCommands = new ArrayList<>();
+      operatorCommands.addAll(root.getChildren());
+      operatorCommands.addAll(quest.getChildren());
+      operatorCommands.removeAll(List.of(quest, claim));
+      environment.assertTrue("Commands are registered", !operatorCommands.isEmpty());
+      for (CommandNode<CommandSourceStack> command : operatorCommands) {
         environment.assertTrue(
             command.getName() + " is blocked for players", !command.canUse(source));
         environment.assertTrue(
@@ -195,6 +212,64 @@ public final class CommandGameTestHelper {
     }
   }
 
+  public static void testQuestResetCommand(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      QuestProgressSync.register();
+      RecordingServerPlayer operator = environment.player();
+      RecordingServerPlayer target = environment.addPlayer();
+      String questArguments = DELIVERY_QUEST + " " + target.getScoreboardName();
+      operator.runCommand("dqse quest start " + questArguments);
+      operator.runCommand("dqse quest complete " + questArguments);
+
+      environment.assertEquals(
+          "Reset succeeds", 1, operator.runCommand("dqse quest reset " + questArguments));
+      environment.assertTrue(
+          "Progress is gone",
+          !PlayerStateService.get(target.getUUID()).orElseThrow().hasQuest(DELIVERY_QUEST));
+      environment.assertEquals(
+          "Client is told",
+          QuestState.NOT_STARTED,
+          environment.lastPacket(QuestDeltaPacket.class).questState());
+      environment.assertEquals(
+          "Nothing left to reset",
+          FAILED,
+          operator.runCommand("dqse quest reset " + questArguments));
+
+      operator.runCommand("dqse quest start " + questArguments);
+      operator.runCommand("dqse quest complete " + questArguments);
+      environment.assertEquals(
+          "Reward is granted for the new run", 4, target.getInventory().countItem(Items.EMERALD));
+    }
+  }
+
+  public static void testMemoryResetCommands(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      RecordingServerPlayer operator = environment.player();
+      RecordingServerPlayer target = environment.addPlayer();
+      PlayerState targetState = PlayerStateService.get(target.getUUID()).orElseThrow();
+      String onceFact =
+          InteractionDefinitionExecutor.onceFactKey(new ResourceLocation("test", "once"));
+      targetState.setFact(FactScope.PLAYER, "test.authored", FactValue.of(1L));
+      targetState.setFact(FactScope.PLAYER, onceFact, FactValue.of(true));
+      SessionManager.openDialogSession(target, GUIDE_DIALOG, Optional.empty());
+      environment.assertEquals(
+          "Visited node is remembered", 3, targetState.factsForScope(FactScope.PLAYER).size());
+
+      operator.runCommand("dqse dialog reset " + target.getScoreboardName());
+      environment.assertMessage("One node is forgotten", operator, "removed 1 ");
+      environment.assertEquals(
+          "Only dialog memory is removed",
+          Set.of("test.authored", onceFact),
+          targetState.factsForScope(FactScope.PLAYER).keySet());
+
+      operator.runCommand("dqse interactions reset " + target.getScoreboardName());
+      environment.assertEquals(
+          "Once-interactions are removed",
+          Set.of("test.authored"),
+          targetState.factsForScope(FactScope.PLAYER).keySet());
+    }
+  }
+
   public static void testDialogAndStoryCommands(GameTestHelper helper) {
     try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
       RecordingServerPlayer player = environment.player();
@@ -225,6 +300,27 @@ public final class CommandGameTestHelper {
           DISPLAY_STORY,
           environment.lastPacket(OpenClientStoryPacket.class).storyId());
     }
+  }
+
+  public static void testReloadReportsIssues(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      RecordingServerPlayer player = environment.player();
+      player.runCommand("dqse reload");
+      environment.assertMessage(
+          "Reload names the number of issues",
+          player,
+          "Reloaded data packs with "
+              + countIssues(IssueSeverity.ERROR)
+              + " error(s) and "
+              + countIssues(IssueSeverity.WARNING)
+              + " warning(s).");
+    }
+  }
+
+  private static long countIssues(IssueSeverity severity) {
+    return ContentIssueTracker.issues().stream()
+        .filter(issue -> issue.severity() == severity)
+        .count();
   }
 
   public static void testBlockCommands(GameTestHelper helper) {
@@ -378,6 +474,11 @@ public final class CommandGameTestHelper {
           "Overview opens", environment.network().has(OpenOverviewScreenMessage.class));
 
       player.runCommand("dqse clear");
+      environment.assertTrue(
+          "Clear asks for confirmation", player.hasMessage("/dqse clear confirm"));
+      player.runCommand("dqse list");
+      environment.assertTrue("Nothing was removed yet", player.hasMessage("[WAND/"));
+      player.runCommand("dqse clear confirm");
       environment.assertTrue("Clear reports the count", player.hasMessage("Cleared 1 "));
       player.runCommand("dqse list");
       environment.assertTrue("Wand binding is gone", !player.hasMessage("[WAND/"));

@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.gametest;
 
+import de.markusbordihn.dialogqueststoryengine.api.quest.QuestManager;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
 import de.markusbordihn.dialogqueststoryengine.data.quest.RewardClaimState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.CompletionPolicy;
@@ -34,9 +35,12 @@ import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestRewardClaimResultPacket;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestService;
+import de.markusbordihn.dialogqueststoryengine.server.PlayerLifecycle;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStatePersistence;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
+import de.markusbordihn.dialogqueststoryengine.state.PlayerStateStorage;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgressSync;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +59,7 @@ public class RewardGameTestHelper {
   private static final ResourceLocation AUTO = new ResourceLocation("test", "auto_reward_quest");
   private static final ResourceLocation MANUAL =
       new ResourceLocation("test", "manual_reward_quest");
+  private static final int COMPLETION_EXPERIENCE = 5;
 
   private RewardGameTestHelper() {}
 
@@ -209,6 +214,97 @@ public class RewardGameTestHelper {
     }
   }
 
+  public static void completionActionsRunOnceForCompletionByUuid(GameTestHelper helper) {
+    ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    UUID playerUuid = player.getUUID();
+    CapturingNetworkTestHandler network = installEnvironment();
+    Map<ResourceLocation, QuestDefinition> previous =
+        QuestRegistryTestSupport.install(rewardQuests());
+    try {
+      PlayerStateService.onPlayerDataLoaded(playerUuid, new CompoundTag());
+      QuestManager.start(playerUuid, AUTO);
+
+      QuestManager.complete(playerUuid, AUTO);
+      GameTestHelpers.assertEquals(
+          helper, "Completion actions run", COMPLETION_EXPERIENCE, player.totalExperience);
+
+      QuestManager.complete(player, AUTO);
+
+      GameTestHelpers.assertEquals(
+          helper, "Completion actions run once", COMPLETION_EXPERIENCE, player.totalExperience);
+    } finally {
+      teardownEnvironment(playerUuid, network, previous);
+    }
+  }
+
+  public static void completionActionsOfOfflinePlayerRunOnNextLogin(GameTestHelper helper) {
+    ServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    UUID playerUuid = player.getUUID();
+    UUID offlineUuid = UUID.randomUUID();
+    CapturingNetworkTestHandler network = installEnvironment();
+    Map<ResourceLocation, QuestDefinition> previous =
+        QuestRegistryTestSupport.install(rewardQuests());
+    try {
+      PlayerStateService.onPlayerDataLoaded(offlineUuid, new CompoundTag());
+      QuestManager.start(offlineUuid, MANUAL);
+      QuestManager.complete(offlineUuid, MANUAL);
+      PlayerStateStorage.write(
+          PlayerStatePersistence.dataFile(
+              PlayerStatePersistence.directory(player.server), playerUuid),
+          PlayerStateService.getPlayerDataForSave(offlineUuid),
+          playerUuid);
+
+      PlayerLifecycle.handleJoin(player);
+      GameTestHelpers.assertEquals(
+          helper, "Actions run on login", COMPLETION_EXPERIENCE, player.totalExperience);
+
+      PlayerLifecycle.handleLeave(player);
+      PlayerLifecycle.handleJoin(player);
+      GameTestHelpers.assertEquals(
+          helper, "Second login changes nothing", COMPLETION_EXPERIENCE, player.totalExperience);
+    } finally {
+      PlayerStateService.markPlayerDataSaved(offlineUuid);
+      PlayerStateService.onPlayerLoggedOut(offlineUuid);
+      teardownEnvironment(playerUuid, network, previous);
+    }
+  }
+
+  public static void claimCommandPaysOutOnce(GameTestHelper helper) {
+    RecordingServerPlayer player = GameTestHelpers.mockConnectedServerPlayer(helper);
+    UUID playerUuid = player.getUUID();
+    CapturingNetworkTestHandler network = installEnvironment();
+    Map<ResourceLocation, QuestDefinition> previous =
+        QuestRegistryTestSupport.install(rewardQuests());
+    try {
+      PlayerStateService.onPlayerDataLoaded(playerUuid, new CompoundTag());
+      for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+        player.getInventory().items.set(slot, new ItemStack(Items.STONE, 64));
+      }
+      for (ResourceLocation questId : List.of(AUTO, MANUAL)) {
+        QuestManager.start(player, questId);
+        QuestManager.complete(player, questId);
+        GameTestHelpers.assertEquals(
+            helper, "Full inventory blocks " + questId, 0, runClaim(player, questId));
+      }
+
+      player.getInventory().clearContent();
+      for (ResourceLocation questId : List.of(AUTO, MANUAL)) {
+        GameTestHelpers.assertEquals(
+            helper, "Reward of " + questId + " is claimed", 1, runClaim(player, questId));
+        GameTestHelpers.assertEquals(
+            helper, "Second claim of " + questId + " fails", 0, runClaim(player, questId));
+      }
+      GameTestHelpers.assertEquals(
+          helper, "Every reward is paid once", 2, player.getInventory().countItem(Items.EMERALD));
+    } finally {
+      teardownEnvironment(playerUuid, network, previous);
+    }
+  }
+
+  private static int runClaim(RecordingServerPlayer player, ResourceLocation questId) {
+    return player.runCommand("dqse quest claim " + questId, 0);
+  }
+
   private static CapturingNetworkTestHandler installEnvironment() {
     CapturingNetworkTestHandler network = CapturingNetworkTestHandler.install();
     PlayerStateEvents.clearAll();
@@ -254,7 +350,8 @@ public class RewardGameTestHelper {
             "title", "desc", Optional.empty(), Optional.empty(), Optional.empty(), 0),
         new LogicSection(
             Optional.empty(), QuestPrerequisites.NONE, Map.of(), CompletionPolicy.ALL_STEPS, true),
-        ActionList.EMPTY,
+        new ActionList(
+            List.of(context -> context.player().giveExperiencePoints(COMPLETION_EXPERIENCE))),
         rewards);
   }
 }

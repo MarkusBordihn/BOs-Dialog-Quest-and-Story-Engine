@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -194,6 +195,51 @@ class InteractionStoreTest {
         InteractionEntry.forEntityInteract(
             TARGET_A, InteractionType.RIGHT_CLICK, "NPC", OVERWORLD));
     assertTrue(this.store.hasInteraction(TARGET_A, InteractionEventType.ON_ENTITY_INTERACT));
+  }
+
+  @Test
+  void replaceAllDropsOldEntriesAndCountsTheNewOnes() {
+    InteractionEntry plate =
+        InteractionEntry.forBlockInteract(
+            TARGET_A,
+            new BlockPos(0, 64, 0),
+            TargetKind.BLOCK,
+            InteractionType.STEP_ON,
+            "Plate",
+            OVERWORLD);
+    InteractionEntry guard =
+        InteractionEntry.forEntityInteract(
+            TARGET_B, InteractionType.RIGHT_CLICK, "Guard", OVERWORLD);
+    this.store.register(plate);
+
+    this.store.replaceAll(List.of(guard, guard));
+
+    assertEquals(List.of(guard), this.store.getAllEntries());
+    assertEquals(1, this.store.size());
+    assertFalse(this.store.hasStepOnInteractions());
+
+    this.store.replaceAll(List.of(plate, guard));
+    assertEquals(2, this.store.size());
+    assertTrue(this.store.hasStepOnInteractions());
+  }
+
+  @Test
+  void sizeAndStepOnStateSurviveSaveAndLoad() {
+    this.store.register(
+        InteractionEntry.forBlockInteract(
+            TARGET_A,
+            new BlockPos(0, 64, 0),
+            TargetKind.BLOCK,
+            InteractionType.STEP_ON,
+            "Plate",
+            OVERWORLD));
+
+    InteractionStore loadedStore = new InteractionStore(this.store.save());
+
+    assertEquals(1, loadedStore.size());
+    assertTrue(loadedStore.hasStepOnInteractions());
+    assertEquals(1, loadedStore.unregisterAll(TARGET_A));
+    assertFalse(loadedStore.hasStepOnInteractions());
   }
 
   @Test

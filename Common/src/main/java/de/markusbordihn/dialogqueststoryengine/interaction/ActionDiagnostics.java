@@ -19,12 +19,17 @@
 
 package de.markusbordihn.dialogqueststoryengine.interaction;
 
+import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -58,10 +63,26 @@ public final class ActionDiagnostics {
     List<String> lines = new ArrayList<>();
     synchronized (entries) {
       for (Entry entry : entries) {
-        lines.add(entry.type() + ": " + entry.reason());
+        lines.add(format(entry.type(), entry.reason()));
       }
     }
     return lines;
+  }
+
+  public static List<String> formatWithMissingContent(
+      UUID targetId, Collection<InteractionEntry> interactions) {
+    Set<String> lines = new LinkedHashSet<>(formatFor(targetId));
+    for (InteractionEntry interaction : interactions) {
+      for (ActionDataEntry action : interaction.actionDataSet().entries()) {
+        MissingActionContent.find(action)
+            .ifPresent(reason -> lines.add(format(action.type(), reason)));
+      }
+    }
+    return List.copyOf(lines);
+  }
+
+  private static String format(ActionType type, String reason) {
+    return type + ": " + reason;
   }
 
   public static void clear(UUID targetId) {

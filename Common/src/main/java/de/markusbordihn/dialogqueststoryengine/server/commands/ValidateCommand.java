@@ -29,6 +29,7 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
 import de.markusbordihn.dialogqueststoryengine.validation.ValidationService;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -63,7 +64,10 @@ public class ValidateCommand extends Command {
             + InteractionContentRegistry.size()
             + " interaction(s).");
 
-    List<ContentIssue> issues = ContentIssueTracker.issues();
+    List<ContentIssue> issues =
+        ContentIssueTracker.issues().stream()
+            .sorted(Comparator.comparing(ContentIssue::severity))
+            .toList();
     long errorCount = countIssues(issues, IssueSeverity.ERROR);
     long warningCount = countIssues(issues, IssueSeverity.WARNING);
     if (issues.isEmpty()) {
@@ -83,37 +87,20 @@ public class ValidateCommand extends Command {
 
     issues.stream()
         .limit(MAX_INLINE_ISSUES)
-        .forEach(issue -> sendInfoMessage(source, "  " + formatIssue(issue)));
+        .forEach(issue -> sendInfoMessage(source, "  " + issue.describe()));
 
     if (issues.size() > MAX_INLINE_ISSUES) {
       int remaining = issues.size() - MAX_INLINE_ISSUES;
       sendInfoMessage(source, "  ... and " + remaining + " more - see log for full report.");
       issues.stream()
           .skip(MAX_INLINE_ISSUES)
-          .forEach(issue -> log.warn("{} {}", Constants.LOG_PREFIX, formatIssue(issue)));
+          .forEach(issue -> log.warn("{} {}", Constants.LOG_PREFIX, issue.describe()));
     }
 
     return errorCount > 0 ? 0 : 1;
   }
 
-  private static long countIssues(List<ContentIssue> issues, IssueSeverity severity) {
+  static long countIssues(List<ContentIssue> issues, IssueSeverity severity) {
     return issues.stream().filter(issue -> issue.severity() == severity).count();
-  }
-
-  private static String formatIssue(ContentIssue issue) {
-    String location =
-        issue.file() != null && !issue.file().isEmpty() ? issue.file() : "[cross-reference]";
-    String field = issue.field() != null ? " @ " + issue.field() : "";
-    return "["
-        + issue.severity()
-        + "] "
-        + issue.code().name()
-        + " | "
-        + issue.contentType()
-        + " "
-        + issue.id()
-        + " | "
-        + location
-        + field;
   }
 }

@@ -60,7 +60,7 @@ public final class PlayerStateStorage {
     }
   }
 
-  private static void moveUnreadableFileAside(Path dataFile) {
+  public static boolean moveUnreadableFileAside(Path dataFile) {
     String backupName =
         dataFile.getFileName()
             + CORRUPT_FILE_SUFFIX
@@ -74,12 +74,14 @@ public final class PlayerStateStorage {
       Files.move(dataFile, backupFile);
       log.error(
           "{} Kept the unreadable player state file as {}.", Constants.LOG_PREFIX, backupFile);
+      return true;
     } catch (IOException ioException) {
       log.error(
           "{} Failed to back up unreadable player state file {}: {}",
           Constants.LOG_PREFIX,
           dataFile,
           ioException.getMessage());
+      return false;
     }
   }
 

@@ -21,8 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.interaction;
 
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -58,9 +57,9 @@ public class InteractionEventHandler {
   }
 
   @SubscribeEvent
-  public static void handleLivingTick(LivingEvent.LivingTickEvent event) {
-    if (event.getEntity() instanceof Player player) {
-      InteractionEvents.handlePlayerTick(player);
+  public static void handlePlayerTick(TickEvent.PlayerTickEvent event) {
+    if (event.phase == TickEvent.Phase.END && event.side.isServer()) {
+      InteractionEvents.handlePlayerTick(event.player);
     }
   }
 }

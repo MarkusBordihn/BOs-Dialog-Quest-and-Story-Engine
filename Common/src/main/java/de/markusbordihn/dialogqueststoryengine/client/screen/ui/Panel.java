@@ -27,10 +27,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 public class Panel extends Widget {
 
   protected final List<Widget> children = new ArrayList<>();
-  protected int scrollX;
   protected int scrollY;
   protected int contentHeight;
-  protected int contentWidth;
   protected int padding = 4;
   protected boolean clipChildren = true;
   private Widget focusedChild;
@@ -40,7 +38,7 @@ public class Panel extends Widget {
   }
 
   public int getContentX() {
-    return this.getX() + this.padding - this.scrollX;
+    return this.getX() + this.padding;
   }
 
   public int getContentY() {
@@ -62,14 +60,6 @@ public class Panel extends Widget {
   public void addWidget(Widget widget) {
     widget.setParent(this);
     this.children.add(widget);
-  }
-
-  public void removeWidget(Widget widget) {
-    this.children.remove(widget);
-    widget.setParent(null);
-    if (this.focusedChild == widget) {
-      this.focusedChild = null;
-    }
   }
 
   public void clearWidgets() {
@@ -98,40 +88,6 @@ public class Panel extends Widget {
   protected void addWidgets() {}
 
   protected void alignWidgets() {}
-
-  public void alignVertical(int startY, int spacing) {
-    int y = startY;
-    for (Widget child : this.children) {
-      if (child.isVisible()) {
-        child.posY = y;
-        y += child.getHeight() + spacing;
-      }
-    }
-    this.contentHeight = y;
-  }
-
-  public void alignHorizontal(int startX, int spacing) {
-    int x = startX;
-    for (Widget child : this.children) {
-      if (child.isVisible()) {
-        child.posX = x;
-        x += child.getWidth() + spacing;
-      }
-    }
-    this.contentWidth = x;
-  }
-
-  public int getScrollX() {
-    return this.scrollX;
-  }
-
-  public void setScrollX(int scrollX) {
-    this.scrollX = Math.max(0, scrollX);
-  }
-
-  public int getScrollY() {
-    return this.scrollY;
-  }
 
   public void setScrollY(int scrollY) {
     this.scrollY = Math.max(0, Math.min(scrollY, this.getMaxScrollY()));

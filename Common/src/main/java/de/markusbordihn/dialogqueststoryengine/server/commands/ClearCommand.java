@@ -31,7 +31,24 @@ public class ClearCommand extends Command {
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("clear")
         .requires(source -> source.hasPermission(PERMISSION_LEVEL))
-        .executes(context -> executeClear(context.getSource()));
+        .executes(context -> executeAskForConfirmation(context.getSource()))
+        .then(
+            Commands.literal("confirm").executes(context -> executeClear(context.getSource())));
+  }
+
+  private static int executeAskForConfirmation(CommandSourceStack source) {
+    int count = InteractionSavedData.get(source.getServer()).size();
+    if (count == 0) {
+      sendSuccessMessage(source, "There are no interaction mappings to clear.");
+      return 1;
+    }
+
+    sendFailureMessage(
+        source,
+        "This removes all "
+            + count
+            + " interaction mapping(s) of this world. Run /dqse clear confirm to remove them.");
+    return 0;
   }
 
   private static int executeClear(CommandSourceStack source) {

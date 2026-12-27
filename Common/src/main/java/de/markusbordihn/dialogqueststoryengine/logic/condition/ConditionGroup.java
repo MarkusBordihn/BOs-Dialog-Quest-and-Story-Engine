@@ -19,7 +19,10 @@
 
 package de.markusbordihn.dialogqueststoryengine.logic.condition;
 
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record ConditionGroup(GroupOperator operator, List<Condition> members) implements Condition {
@@ -42,12 +45,19 @@ public record ConditionGroup(GroupOperator operator, List<Condition> members) im
     return this.members.stream().flatMap(ConditionGroup::leafConditionsOf);
   }
 
-  private static Stream<Condition> leafConditionsOf(Condition condition) {
+  public static Stream<Condition> leafConditionsOf(Condition condition) {
     if (condition instanceof ConditionGroup group) {
       return group.leafConditions();
     }
 
     return Stream.of(condition);
+  }
+
+  @Override
+  public Set<StateDependency> dependencies() {
+    return this.leafConditions()
+        .flatMap(condition -> condition.dependencies().stream())
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   @Override

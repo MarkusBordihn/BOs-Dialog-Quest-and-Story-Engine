@@ -20,11 +20,19 @@
 package de.markusbordihn.dialogqueststoryengine.quest.step.types;
 
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
+import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.registry.QuestStepHandler;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public final class ManualStepType implements QuestStepHandler {
 
   public static final ResourceLocation TYPE_ID =
       new ResourceLocation(Constants.MOD_NAMESPACE, "manual");
+
+  @Override
+  public Set<QuestStepTrigger> triggers(RawQuestStep step) {
+    return Set.of();
+  }
 }

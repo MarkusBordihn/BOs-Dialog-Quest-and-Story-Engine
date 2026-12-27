@@ -49,5 +49,11 @@ public final class BuiltinValidators {
     Registries.VALIDATORS.register(
         new ResourceLocation(Constants.MOD_NAMESPACE, "quest_chain_simulation"),
         new QuestChainValidator());
+    Registries.VALIDATORS.register(
+        new ResourceLocation(Constants.MOD_NAMESPACE, "command_actions"),
+        new CommandActionValidator());
+    Registries.VALIDATORS.register(
+        new ResourceLocation(Constants.MOD_NAMESPACE, "wand_bindings"),
+        new WandBindingValidator());
   }
 }

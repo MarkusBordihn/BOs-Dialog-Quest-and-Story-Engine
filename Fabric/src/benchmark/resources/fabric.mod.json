@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "dialog_quest_and_story_engine_benchmark",
+  "version": "1.0.0",
+  "name": "Dialog, Quest and Story Engine Benchmark",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "de.markusbordihn.dialogqueststoryengine.benchmark.QuestBenchmark"
+    ]
+  },
+  "depends": {
+    "dialog_quest_and_story_engine": "*"
+  }
+}

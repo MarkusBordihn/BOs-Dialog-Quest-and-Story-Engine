@@ -29,6 +29,7 @@ import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinitio
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
 import de.markusbordihn.dialogqueststoryengine.quest.step.QuestStepEvents;
+import de.markusbordihn.dialogqueststoryengine.quest.step.types.CollectItemStepType;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateEvents;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
@@ -126,7 +127,8 @@ public final class QuestService {
       return Optional.empty();
     }
 
-    QuestProgress questProgress = new QuestProgress(QuestState.ACTIVE);
+    int firstRevision = existing == null ? 0 : existing.revision() + 1;
+    QuestProgress questProgress = new QuestProgress(QuestState.ACTIVE, firstRevision, Map.of());
     Map<String, StepProgress> changedSteps = initialiseSteps(questId, questProgress);
 
     playerState.putQuestDirect(questId, questProgress);
@@ -163,6 +165,31 @@ public final class QuestService {
         .flatMap(playerState -> completeQuest(playerState, null, questId));
   }
 
+  public static void applyPendingCompletionActions(ServerPlayer player) {
+    PlayerStateService.get(player.getUUID())
+        .ifPresent(
+            playerState ->
+                applyPendingCompletionActions(
+                    new ActionContext(
+                        player,
+                        playerState,
+                        player.server,
+                        "pending-quest-complete",
+                        Optional.empty())));
+  }
+
+  public static void applyPendingCompletionActions(ActionContext actionContext) {
+    PlayerState playerState = actionContext.playerState();
+    List<ResourceLocation> questIdsBeforeActions = List.copyOf(playerState.allQuests().keySet());
+    for (ResourceLocation questId : questIdsBeforeActions) {
+      QuestProgress questProgress = playerState.getQuest(questId);
+      if (questProgress != null && questProgress.state() == QuestState.COMPLETED) {
+        QuestCompletion.applyCompletionActionsOnce(
+            playerState, actionContext, QuestContentRegistry.get(questId), questProgress);
+      }
+    }
+  }
+
   public static Optional<QuestChangeResult> failQuest(
       ActionContext actionContext, ResourceLocation questId) {
     return failQuest(actionContext.playerState(), questId);
@@ -193,6 +220,28 @@ public final class QuestService {
     QuestTrackingService.clearIfTracked(
         QuestCompletion.resolvePlayer(playerState, null), playerState, questId);
     return publish(playerState, new QuestChangeResult(questId, questProgress, Map.of(), true));
+  }
+
+  public static Optional<QuestChangeResult> resetQuest(UUID playerUuid, ResourceLocation questId) {
+    return PlayerStateService.get(playerUuid)
+        .flatMap(playerState -> resetQuest(playerState, questId));
+  }
+
+  public static Optional<QuestChangeResult> resetQuest(
+      PlayerState playerState, ResourceLocation questId) {
+    QuestProgress removedProgress = playerState.removeQuest(questId);
+    if (removedProgress == null) {
+      return Optional.empty();
+    }
+
+    CollectItemStepType.removeBaselines(playerState, questId, removedProgress.steps().keySet());
+    QuestTrackingService.clearIfTracked(
+        QuestCompletion.resolvePlayer(playerState, null), playerState, questId);
+    QuestProgress resetProgress =
+        new QuestProgress(QuestState.NOT_STARTED, removedProgress.revision() + 1, Map.of());
+    QuestChangeResult result = new QuestChangeResult(questId, resetProgress, Map.of(), true);
+    PlayerStateEvents.fireQuestChanged(playerState.playerUuid(), result);
+    return Optional.of(result);
   }
 
   public static Optional<QuestChangeResult> progressStep(
@@ -294,7 +343,9 @@ public final class QuestService {
 
   private static Optional<QuestChangeResult> publish(
       PlayerState playerState, QuestChangeResult result) {
-    if (result.changed()) {
+    boolean resetByCompletionAction =
+        playerState.getQuest(result.questId()) != result.questProgress();
+    if (result.changed() && !resetByCompletionAction) {
       PlayerStateEvents.fireQuestChanged(playerState.playerUuid(), result);
     }
     return Optional.of(result);

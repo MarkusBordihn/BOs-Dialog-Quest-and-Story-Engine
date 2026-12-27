@@ -28,10 +28,14 @@ import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
+import de.markusbordihn.dialogqueststoryengine.logic.FactScopeParser;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public record FactEqualsCondition(FactScope scope, String fact, FactValue expectedValue)
@@ -46,8 +50,8 @@ public record FactEqualsCondition(FactScope scope, String fact, FactValue expect
       ResourceLocation id,
       String filePath,
       List<ContentIssue> issues) {
-    FactScope scope = parseScope(json, contentType, id, filePath, issues);
-    if (scope == null) {
+    Optional<FactScope> scope = FactScopeParser.parse(json, contentType, id, filePath, issues);
+    if (scope.isEmpty()) {
       return Condition.NEVER;
     }
 
@@ -61,32 +65,7 @@ public record FactEqualsCondition(FactScope scope, String fact, FactValue expect
       return Condition.NEVER;
     }
 
-    return new FactEqualsCondition(scope, fact, expectedValue);
-  }
-
-  private static FactScope parseScope(
-      JsonObject json,
-      ContentType contentType,
-      ResourceLocation id,
-      String filePath,
-      List<ContentIssue> issues) {
-    if (!json.has("scope") || !json.get("scope").isJsonPrimitive()) {
-      issues.add(ContentIssue.of(IssueCode.MISSING_FIELD, contentType, id, filePath, "scope"));
-      return null;
-    }
-    FactScope scope = FactScope.fromName(json.get("scope").getAsString());
-    if (scope == null) {
-      issues.add(
-          ContentIssue.of(
-              IssueCode.INVALID_FIELD_TYPE,
-              contentType,
-              id,
-              filePath,
-              "scope",
-              Map.of("value", json.get("scope").getAsString())));
-      return null;
-    }
-    return scope;
+    return new FactEqualsCondition(scope.get(), fact, expectedValue);
   }
 
   private static String parseStringField(
@@ -143,6 +122,11 @@ public record FactEqualsCondition(FactScope scope, String fact, FactValue expect
       return numeric == asLong ? FactValue.of(asLong) : FactValue.of(numeric);
     }
     return FactValue.of(primitive.getAsString());
+  }
+
+  @Override
+  public Set<StateDependency> dependencies() {
+    return Set.of(new StateDependency.Fact(this.scope, this.fact));
   }
 
   @Override

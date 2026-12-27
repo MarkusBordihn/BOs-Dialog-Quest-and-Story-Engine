@@ -24,6 +24,7 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.data.json.RegistryReferenceValidator;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
@@ -69,23 +70,14 @@ public record HasItemCondition(ResourceLocation itemId, int count) implements Wo
       return Condition.NEVER;
     }
 
-    int count = 1;
-    if (json.has("count") && json.get("count").isJsonPrimitive()) {
-      count = json.get("count").getAsInt();
-      if (count < 1) {
-        issues.add(
-            ContentIssue.of(
-                IssueCode.INVALID_FIELD_TYPE,
-                contentType,
-                id,
-                filePath,
-                "count",
-                Map.of("reason", "count must be >= 1")));
-        return Condition.NEVER;
-      }
+    if (!json.has("count")) {
+      return new HasItemCondition(itemId, 1);
     }
 
-    return new HasItemCondition(itemId, count);
+    return OptionalFieldReader.positiveInteger(
+            json, "count", "count", contentType, id, filePath, issues)
+        .<Condition>map(count -> new HasItemCondition(itemId, count))
+        .orElse(Condition.NEVER);
   }
 
   @Override

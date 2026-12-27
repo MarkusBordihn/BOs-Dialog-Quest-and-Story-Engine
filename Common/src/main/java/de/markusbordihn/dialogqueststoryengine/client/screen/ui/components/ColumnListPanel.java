@@ -76,6 +76,10 @@ public class ColumnListPanel<T> extends Panel {
     this.searchTextFunction = searchTextFunction;
   }
 
+  public T getSelected() {
+    return this.listPanel != null ? this.listPanel.getSelected() : null;
+  }
+
   public void setItems(List<T> newItems) {
     this.allItems = new ArrayList<>(newItems);
     applyFilter();

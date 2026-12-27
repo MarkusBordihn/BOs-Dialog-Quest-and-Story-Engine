@@ -24,7 +24,5 @@ public enum ScreenType {
   INTERACTIONS,
   DIALOGS,
   QUESTS,
-  TASKS,
-  STORIES,
-  ACTIONS
+  STORIES
 }

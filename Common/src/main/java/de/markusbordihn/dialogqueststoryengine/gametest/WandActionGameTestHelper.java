@@ -22,15 +22,19 @@ package de.markusbordihn.dialogqueststoryengine.gametest;
 import de.markusbordihn.dialogqueststoryengine.config.SecurityConfig;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataEntry;
 import de.markusbordihn.dialogqueststoryengine.data.action.ActionDataSet;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactValue;
 import de.markusbordihn.dialogqueststoryengine.interaction.ActionDataExecutor;
 import de.markusbordihn.dialogqueststoryengine.interaction.ActionDiagnostics;
 import de.markusbordihn.dialogqueststoryengine.logic.action.ActionContext;
+import de.markusbordihn.dialogqueststoryengine.logic.action.types.OpenDialogAction;
 import de.markusbordihn.dialogqueststoryengine.logic.action.types.RunCommandAction;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.DialogSessionPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.OpenStorySessionPacket;
 import de.markusbordihn.dialogqueststoryengine.network.message.story.OpenClientStoryPacket;
+import de.markusbordihn.dialogqueststoryengine.utils.BlockUUID;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,6 +53,7 @@ public final class WandActionGameTestHelper {
   private static final ResourceLocation KILL_QUEST = testContent("kill_quest");
   private static final ResourceLocation CHAIN_QUEST = testContent("chain_intro");
   private static final ResourceLocation GUIDE_DIALOG = testContent("guide");
+  private static final ResourceLocation MISSING_DIALOG = testContent("does_not_exist");
   private static final ResourceLocation GUIDE_STORY = testContent("guide_story");
   private static final ResourceLocation TEST_FUNCTION = testContent("mark_executed");
   private static final ResourceLocation FUNCTION_STORAGE = testContent("function");
@@ -118,6 +123,47 @@ public final class WandActionGameTestHelper {
           "Dialog opens",
           GUIDE_DIALOG,
           environment.lastPacket(DialogSessionPacket.class).dialogId());
+    }
+  }
+
+  public static void testMissingContentIsReported(GameTestHelper helper) {
+    try (GameTestEnvironment environment = GameTestEnvironment.open(helper)) {
+      BlockPos blockPos = helper.absolutePos(new BlockPos(1, 1, 1));
+      UUID targetId = BlockUUID.fromBlockPos(helper.getLevel().dimension(), blockPos);
+      RecordingServerPlayer player = environment.player();
+      ActionDataEntry openMissingDialog = ActionDataEntry.openDialog(MISSING_DIALOG);
+      String issue = "OPEN_DIALOG: dialog not found: " + MISSING_DIALOG;
+
+      executeOn(environment, targetId, openMissingDialog);
+      environment.assertEquals("Players are not told", List.of(), player.messages());
+
+      player.setPermissionLevel(2);
+      executeOn(environment, targetId, openMissingDialog);
+      environment.assertEquals("Operators are told", List.of("⚠ " + issue), player.messages());
+
+      ActionDiagnostics.clear(targetId);
+      InteractionEntry interaction =
+          InteractionEntry.createTemplate(
+              targetId, TargetKind.BLOCK, blockPos, helper.getLevel().dimension().location());
+      interaction.actionDataSet().add(openMissingDialog);
+      environment.assertEquals(
+          "The editor lists it without a click",
+          List.of(issue),
+          ActionDiagnostics.formatWithMissingContent(targetId, List.of(interaction)));
+
+      player.messages().clear();
+      new OpenDialogAction(MISSING_DIALOG)
+          .execute(
+              new ActionContext(
+                  player,
+                  environment.playerState(),
+                  environment.server(),
+                  "missing-dialog-test",
+                  Optional.empty()));
+      environment.assertEquals(
+          "Data pack actions tell operators",
+          List.of("⚠ Dialog not found: " + MISSING_DIALOG),
+          player.messages());
     }
   }
 

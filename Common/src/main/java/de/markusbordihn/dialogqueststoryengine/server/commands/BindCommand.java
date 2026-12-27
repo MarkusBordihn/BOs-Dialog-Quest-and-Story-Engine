@@ -21,6 +21,7 @@ package de.markusbordihn.dialogqueststoryengine.server.commands;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
+import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.interaction.binding.BindManager;
 import de.markusbordihn.dialogqueststoryengine.server.commands.suggestion.InteractionTypeSuggestions;
@@ -59,6 +60,13 @@ public class BindCommand extends Command {
       sendFailureMessage(source, "Unknown interaction type: " + typeName);
       return 0;
     }
+    if (label.length() > InteractionEntry.MAXIMUM_LABEL_LENGTH) {
+      sendFailureMessage(
+          source,
+          "The label is longer than " + InteractionEntry.MAXIMUM_LABEL_LENGTH + " characters.");
+      return 0;
+    }
+
     BindManager.startBind(player, type, label);
     sendSuccessMessage(
         source,

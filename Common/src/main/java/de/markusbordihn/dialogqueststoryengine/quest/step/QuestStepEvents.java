@@ -21,11 +21,13 @@ package de.markusbordihn.dialogqueststoryengine.quest.step;
 
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestState;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepEvent;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
-import de.markusbordihn.dialogqueststoryengine.data.quest.StepState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
-import de.markusbordihn.dialogqueststoryengine.quest.step.types.LocationStepType;
+import de.markusbordihn.dialogqueststoryengine.quest.runtime.IndexedQuest;
+import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestContentIndex;
 import de.markusbordihn.dialogqueststoryengine.registry.QuestStepHandler;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
 import de.markusbordihn.dialogqueststoryengine.server.ServerEvents;
@@ -33,9 +35,16 @@ import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerStateService;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgress;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -45,38 +54,88 @@ import net.minecraft.world.entity.player.Player;
 
 public final class QuestStepEvents {
 
-  private static volatile boolean locationStepsPresent;
+  private static final Map<UUID, ActiveQuestSteps> activeSteps = new HashMap<>();
+  private static final Map<UUID, Player> pendingItemPickups = new LinkedHashMap<>();
 
   private QuestStepEvents() {}
 
   public static void handleEntityInteract(Player player, Entity target) {
-    dispatch(player, (handler, context) -> handler.onEntityInteract(context, target));
+    dispatch(
+        player,
+        Set.of(
+            QuestStepTrigger.entityInteract(target.getUUID()),
+            QuestStepTrigger.entityInteract(BuiltInRegistries.ENTITY_TYPE.getKey(target.getType())),
+            QuestStepTrigger.any(QuestStepEvent.ENTITY_INTERACT)),
+        (handler, context) -> handler.onEntityInteract(context, target));
   }
 
   public static void handleItemPickup(Player player) {
-    dispatch(player, QuestStepHandler::onItemPickup);
+    if (player != null && !player.level().isClientSide()) {
+      pendingItemPickups.put(player.getUUID(), player);
+    }
+  }
+
+  public static void flushItemPickups() {
+    for (UUID playerUuid : List.copyOf(pendingItemPickups.keySet())) {
+      flushItemPickups(playerUuid);
+    }
+  }
+
+  public static void flushItemPickups(UUID playerUuid) {
+    Player player = pendingItemPickups.remove(playerUuid);
+    if (player == null) {
+      return;
+    }
+
+    PlayerStateService.get(playerUuid)
+        .ifPresent(
+            playerState ->
+                dispatchActiveQuests(
+                    playerState,
+                    player,
+                    activeStepsOf(playerState).triggersOf(QuestStepEvent.ITEM_PICKUP),
+                    QuestStepHandler::onItemPickup));
   }
 
   public static void handlePlayerBlockChange(Player player) {
-    dispatch(player, QuestStepHandler::onPlayerBlockChange);
+    ResourceLocation dimension = player.level().dimension().location();
+    dispatch(
+        player,
+        Set.of(
+            QuestStepTrigger.blockChange(dimension, player.chunkPosition()),
+            QuestStepTrigger.blockChange(dimension),
+            QuestStepTrigger.any(QuestStepEvent.BLOCK_CHANGE)),
+        QuestStepHandler::onPlayerBlockChange);
   }
 
   public static boolean hasLocationSteps() {
-    return locationStepsPresent;
-  }
-
-  public static void updateLocationStepsPresent(Collection<QuestDefinition> questDefinitions) {
-    locationStepsPresent =
-        questDefinitions.stream()
-            .flatMap(definition -> definition.logic().steps().values().stream())
-            .anyMatch(step -> LocationStepType.TYPE_ID.equals(step.type()));
+    return QuestContentIndex.current().hasBlockChangeSteps();
   }
 
   public static void handleEntityKilled(LivingEntity killed, DamageSource source) {
     if (killed.level().isClientSide() || !(source.getEntity() instanceof Player player)) {
       return;
     }
-    dispatch(player, (handler, context) -> handler.onEntityKilled(context, killed));
+
+    dispatch(
+        player,
+        Set.of(
+            QuestStepTrigger.entityKilled(BuiltInRegistries.ENTITY_TYPE.getKey(killed.getType())),
+            QuestStepTrigger.any(QuestStepEvent.ENTITY_KILLED)),
+        (handler, context) -> handler.onEntityKilled(context, killed));
+  }
+
+  public static void forget(UUID playerUuid) {
+    pendingItemPickups.remove(playerUuid);
+    ActiveQuestSteps forgottenSteps = activeSteps.remove(playerUuid);
+    if (forgottenSteps != null) {
+      forgottenSteps.close();
+    }
+  }
+
+  public static void clearAll() {
+    List.copyOf(activeSteps.keySet()).forEach(QuestStepEvents::forget);
+    pendingItemPickups.clear();
   }
 
   public static void handleQuestStarted(PlayerState playerState, ResourceLocation questId) {
@@ -85,7 +144,12 @@ public final class QuestStepEvents {
 
   public static void handleQuestStarted(
       PlayerState playerState, Player player, ResourceLocation questId) {
-    dispatchLifecycle(playerState, player, questId, QuestStepHandler::onQuestStarted, true);
+    dispatchLifecycle(
+        playerState,
+        player,
+        questId,
+        QuestStepHandler::onQuestStarted,
+        (step, stepProgress) -> ActiveQuestSteps.isActive(stepProgress));
   }
 
   public static void handleQuestCompleted(PlayerState playerState, ResourceLocation questId) {
@@ -94,54 +158,91 @@ public final class QuestStepEvents {
 
   public static void handleQuestCompleted(
       PlayerState playerState, Player player, ResourceLocation questId) {
-    dispatchLifecycle(playerState, player, questId, QuestStepHandler::onQuestCompleted, false);
+    dispatchLifecycle(
+        playerState,
+        player,
+        questId,
+        QuestStepHandler::onQuestCompleted,
+        (step, stepProgress) -> true);
   }
 
   public static void handleStepsActivated(
       PlayerState playerState, ResourceLocation questId, Collection<String> stepIds) {
-    Player player = resolvePlayer(playerState);
-    QuestProgress questProgress = playerState.getQuest(questId);
-    if (questProgress == null) {
-      return;
-    }
-
-    QuestContentRegistry.get(questId)
-        .ifPresent(
-            definition ->
-                dispatchSteps(
-                    player,
-                    playerState,
-                    definition,
-                    questProgress,
-                    QuestStepHandler::onQuestStarted,
-                    (step, stepProgress) ->
-                        stepIds.contains(step.id()) && isActive(stepProgress)));
+    dispatchLifecycle(
+        playerState,
+        resolvePlayer(playerState),
+        questId,
+        QuestStepHandler::onQuestStarted,
+        (step, stepProgress) ->
+            stepIds.contains(step.id()) && ActiveQuestSteps.isActive(stepProgress));
   }
 
-  private static void dispatch(Player player, BiConsumer<QuestStepHandler, QuestStepContext> hook) {
+  private static void dispatch(
+      Player player,
+      Set<QuestStepTrigger> triggers,
+      BiConsumer<QuestStepHandler, QuestStepContext> hook) {
     if (player == null || player.level().isClientSide()) {
       return;
     }
 
     PlayerStateService.get(player.getUUID())
-        .ifPresent(playerState -> dispatchActiveQuests(playerState, player, hook));
+        .ifPresent(playerState -> dispatchActiveQuests(playerState, player, triggers, hook));
   }
 
   static void dispatchActiveQuests(
       PlayerState playerState,
       Player player,
+      Set<QuestStepTrigger> triggers,
       BiConsumer<QuestStepHandler, QuestStepContext> hook) {
-    List<ResourceLocation> questIdsBeforeDispatch =
-        List.copyOf(playerState.allQuests().keySet());
-    for (ResourceLocation questId : questIdsBeforeDispatch) {
-      if (playerState.getQuest(questId).state() == QuestState.ACTIVE) {
-        dispatchLifecycle(playerState, player, questId, hook, true);
+    InventoryItemCounts itemCounts = new InventoryItemCounts(player);
+    for (IndexedQuest quest : activeStepsOf(playerState).questsWaitingFor(triggers)) {
+      QuestProgress questProgress = playerState.getQuest(quest.id());
+      if (questProgress != null && questProgress.state() == QuestState.ACTIVE) {
+        dispatchActiveSteps(
+            playerState, player, quest, questProgress, triggers, itemCounts, hook);
       }
     }
   }
 
-  private static boolean isActive(StepProgress stepProgress) {
-    return stepProgress.state() == StepState.ACTIVE;
+  private static void dispatchActiveSteps(
+      PlayerState playerState,
+      Player player,
+      IndexedQuest quest,
+      QuestProgress questProgress,
+      Set<QuestStepTrigger> triggers,
+      InventoryItemCounts itemCounts,
+      BiConsumer<QuestStepHandler, QuestStepContext> hook) {
+    for (IndexedQuest.Step step : quest.eventSteps()) {
+      RawQuestStep definition = step.definition();
+      StepProgress stepProgress = questProgress.steps().get(definition.id());
+      if (!ActiveQuestSteps.isActive(stepProgress)
+          || Collections.disjoint(step.triggers(), triggers)) {
+        continue;
+      }
+
+      hook.accept(
+          step.handler(),
+          new QuestStepContext(
+              player, playerState, quest.id(), definition, stepProgress, itemCounts));
+      if (!stepProgress.equals(questProgress.steps().get(definition.id()))) {
+        // Completion actions and listeners may give or take items.
+        itemCounts.reset();
+      }
+    }
+  }
+
+  private static ActiveQuestSteps activeStepsOf(PlayerState playerState) {
+    ActiveQuestSteps currentSteps = activeSteps.get(playerState.playerUuid());
+    if (currentSteps != null && !currentSteps.isOutdated(playerState)) {
+      return currentSteps;
+    }
+
+    if (currentSteps != null) {
+      currentSteps.close();
+    }
+    ActiveQuestSteps rebuiltSteps = new ActiveQuestSteps(playerState);
+    activeSteps.put(playerState.playerUuid(), rebuiltSteps);
+    return rebuiltSteps;
   }
 
   private static void dispatchLifecycle(
@@ -149,31 +250,14 @@ public final class QuestStepEvents {
       Player player,
       ResourceLocation questId,
       BiConsumer<QuestStepHandler, QuestStepContext> hook,
-      boolean activeStepsOnly) {
+      BiPredicate<RawQuestStep, StepProgress> stepFilter) {
     QuestProgress questProgress = playerState.getQuest(questId);
-    if (questProgress == null) {
+    QuestDefinition definition = QuestContentRegistry.get(questId).orElse(null);
+    if (questProgress == null || definition == null) {
       return;
     }
 
-    QuestContentRegistry.get(questId)
-        .ifPresent(
-            definition ->
-                dispatchSteps(
-                    player,
-                    playerState,
-                    definition,
-                    questProgress,
-                    hook,
-                    (step, stepProgress) -> !activeStepsOnly || isActive(stepProgress)));
-  }
-
-  private static void dispatchSteps(
-      Player player,
-      PlayerState playerState,
-      QuestDefinition definition,
-      QuestProgress questProgress,
-      BiConsumer<QuestStepHandler, QuestStepContext> hook,
-      BiPredicate<RawQuestStep, StepProgress> stepFilter) {
+    InventoryItemCounts itemCounts = new InventoryItemCounts(player);
     for (RawQuestStep step : definition.logic().steps().values()) {
       StepProgress stepProgress = questProgress.steps().get(step.id());
       if (stepProgress == null || !stepFilter.test(step, stepProgress)) {
@@ -188,7 +272,7 @@ public final class QuestStepEvents {
                   hook.accept(
                       handler,
                       new QuestStepContext(
-                          player, playerState, definition.id(), step, stepProgress)));
+                          player, playerState, questId, step, stepProgress, itemCounts)));
     }
   }
 

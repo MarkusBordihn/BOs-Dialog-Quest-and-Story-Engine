@@ -45,7 +45,9 @@ public record PermissionLevelCondition(int level) implements WorldStateCondition
       ResourceLocation id,
       String filePath,
       List<ContentIssue> issues) {
-    if (!json.has("level") || !json.get("level").isJsonPrimitive()) {
+    if (!json.has("level")
+        || !json.get("level").isJsonPrimitive()
+        || !json.get("level").getAsJsonPrimitive().isNumber()) {
       issues.add(ContentIssue.of(IssueCode.MISSING_FIELD, contentType, id, filePath, "level"));
       return Condition.NEVER;
     }

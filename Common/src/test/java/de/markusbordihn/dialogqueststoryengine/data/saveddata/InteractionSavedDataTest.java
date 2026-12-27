@@ -27,6 +27,7 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.TargetKind;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -37,25 +38,59 @@ class InteractionSavedDataTest {
   private static final UUID TARGET_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
   private static final ResourceLocation OVERWORLD = new ResourceLocation("minecraft", "overworld");
 
+  private static InteractionEntry entry(InteractionType type, String label) {
+    return InteractionEntry.forBlockInteract(
+        TARGET_ID, new BlockPos(1, 64, 1), TargetKind.BLOCK, type, label, OVERWORLD);
+  }
+
   @Test
-  void replaceRemovesEntryOfPreviousEventType() {
+  void changingTheTypeMovesTheEntry() {
     InteractionSavedData data = new InteractionSavedData();
-    InteractionEntry original =
-        InteractionEntry.forBlockInteract(
-            TARGET_ID,
-            new BlockPos(1, 64, 1),
-            TargetKind.BLOCK,
-            InteractionType.RIGHT_CLICK,
-            "Plate",
-            OVERWORLD);
+    InteractionEntry original = entry(InteractionType.RIGHT_CLICK, "Plate");
     data.register(original);
 
     InteractionEntry edited = original.withEdits(InteractionType.STEP_ON, "Plate");
-    InteractionEntry saved = data.replace(original.eventType(), edited);
+    Optional<InteractionEntry> saved =
+        data.registerUnlessOccupied(Optional.of(original.eventType()), edited);
 
-    assertEquals(InteractionEventType.ON_STEP_ON, saved.eventType());
+    assertEquals(
+        Optional.of(InteractionEventType.ON_STEP_ON), saved.map(InteractionEntry::eventType));
     assertFalse(data.hasInteraction(TARGET_ID, InteractionEventType.ON_BLOCK_INTERACT));
     assertTrue(data.hasInteraction(TARGET_ID, InteractionEventType.ON_STEP_ON));
     assertEquals(1, data.size());
+  }
+
+  @Test
+  void newEntriesKeepTheOtherEntriesOfTheTarget() {
+    InteractionSavedData data = new InteractionSavedData();
+    data.register(entry(InteractionType.RIGHT_CLICK, "Door"));
+
+    data.registerUnlessOccupied(Optional.empty(), entry(InteractionType.STEP_ON, "Plate"));
+
+    assertEquals(2, data.size());
+    assertEquals(
+        "Door", data.getInteraction(TARGET_ID, InteractionEventType.ON_BLOCK_INTERACT).label());
+  }
+
+  @Test
+  void usedTypesAreNeverOverwritten() {
+    InteractionSavedData data = new InteractionSavedData();
+    InteractionEntry door = entry(InteractionType.RIGHT_CLICK, "Door");
+    InteractionEntry plate = entry(InteractionType.STEP_ON, "Plate");
+    data.register(door);
+    data.register(plate);
+
+    assertTrue(
+        data.registerUnlessOccupied(
+                Optional.empty(), entry(InteractionType.RIGHT_CLICK, "Second door"))
+            .isEmpty());
+    assertTrue(
+        data.registerUnlessOccupied(
+                Optional.of(plate.eventType()),
+                plate.withEdits(InteractionType.RIGHT_CLICK, "Moved plate"))
+            .isEmpty());
+
+    assertEquals(door, data.getInteraction(TARGET_ID, door.eventType()));
+    assertEquals(plate, data.getInteraction(TARGET_ID, plate.eventType()));
   }
 }

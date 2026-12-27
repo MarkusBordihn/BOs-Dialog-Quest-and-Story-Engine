@@ -24,9 +24,13 @@ import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.state.FactScope;
+import de.markusbordihn.dialogqueststoryengine.data.state.StateDependency;
+import de.markusbordihn.dialogqueststoryengine.logic.FactScopeParser;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.Condition;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionContext;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 public record FactExistsCondition(FactScope scope, String fact) implements Condition {
@@ -40,8 +44,8 @@ public record FactExistsCondition(FactScope scope, String fact) implements Condi
       ResourceLocation id,
       String filePath,
       List<ContentIssue> issues) {
-    FactScope scope = FactConditionFields.parseScope(json, contentType, id, filePath, issues);
-    if (scope == null) {
+    Optional<FactScope> scope = FactScopeParser.parse(json, contentType, id, filePath, issues);
+    if (scope.isEmpty()) {
       return Condition.NEVER;
     }
 
@@ -50,7 +54,12 @@ public record FactExistsCondition(FactScope scope, String fact) implements Condi
       return Condition.NEVER;
     }
 
-    return new FactExistsCondition(scope, fact);
+    return new FactExistsCondition(scope.get(), fact);
+  }
+
+  @Override
+  public Set<StateDependency> dependencies() {
+    return Set.of(new StateDependency.Fact(this.scope, this.fact));
   }
 
   @Override

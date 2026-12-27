@@ -223,9 +223,7 @@ class QuestServiceTest {
 
     FactValue rewardCount = playerState.getFact(FactScope.PLAYER, "reward_count");
     assertEquals(1L, ((FactValue.LongValue) rewardCount).value());
-    assertEquals(
-        playerState.getQuest(rewardQuest).revision(),
-        playerState.getQuest(rewardQuest).lastRewardedRevision());
+    assertTrue(playerState.getQuest(rewardQuest).completionActionsApplied());
   }
 
   @Test
@@ -259,9 +257,7 @@ class QuestServiceTest {
 
     FactValue rewardCount = restored.getFact(FactScope.PLAYER, "reward_count");
     assertEquals(1L, ((FactValue.LongValue) rewardCount).value());
-    assertEquals(
-        restored.getQuest(rewardQuest).revision(),
-        restored.getQuest(rewardQuest).lastRewardedRevision());
+    assertTrue(restored.getQuest(rewardQuest).completionActionsApplied());
   }
 
   @Test

@@ -25,11 +25,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonParser;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepTrigger;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class LocationStepTypeTest {
 
@@ -106,6 +112,34 @@ class LocationStepTypeTest {
 
     assertEquals(3, issues.size());
     assertTrue(issues.stream().allMatch(issue -> issue.code() == IssueCode.MISSING_FIELD));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 5, 16, 40, 63, 64, 100})
+  void everyPositionInsideTheRadiusIsTriggered(int radius) {
+    ResourceLocation dimension = new ResourceLocation("overworld");
+    BlockPos center = new BlockPos(-7, 64, 25);
+    Set<QuestStepTrigger> triggers =
+        new LocationStepType()
+            .triggers(
+                step(
+                    "{\"dimension\": \"minecraft:overworld\", \"x\": -7, \"y\": 64, \"z\": 25,"
+                        + " \"radius\": "
+                        + radius
+                        + "}"));
+
+    for (int offsetX = -radius; offsetX <= radius; offsetX++) {
+      for (int offsetZ = -radius; offsetZ <= radius; offsetZ++) {
+        BlockPos position = center.offset(offsetX, 0, offsetZ);
+        if (position.distSqr(center) <= (double) radius * radius) {
+          assertTrue(
+              triggers.contains(QuestStepTrigger.blockChange(dimension))
+                  || triggers.contains(
+                      QuestStepTrigger.blockChange(dimension, new ChunkPos(position))),
+              () -> "No trigger at " + position);
+        }
+      }
+    }
   }
 
   @Test

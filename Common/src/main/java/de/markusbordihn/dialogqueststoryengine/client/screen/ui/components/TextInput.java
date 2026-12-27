@@ -38,11 +38,7 @@ public class TextInput extends Widget {
   private String suggestion = null;
   private int maxLength = 256;
   private int tickCount;
-  private Consumer<String> onChange;
-
-  public TextInput(int posX, int posY, int width, int height) {
-    this(posX, posY, width, height, null);
-  }
+  private final Consumer<String> onChange;
 
   public TextInput(int posX, int posY, int width, int height, Consumer<String> onChange) {
     super(posX, posY, width, height);
@@ -72,10 +68,6 @@ public class TextInput extends Widget {
     if (this.editBox != null) {
       this.editBox.setMaxLength(maxLength);
     }
-  }
-
-  public void setOnChange(Consumer<String> onChange) {
-    this.onChange = onChange;
   }
 
   public void focus() {
@@ -128,7 +120,7 @@ public class TextInput extends Widget {
     int y = this.getY();
 
     graphics.fill(x, y, x + this.width, y + this.height, palette.background());
-    drawBorderBevel(graphics, x, y, this.width, this.height, palette.outline());
+    drawBorderBevel(graphics, x, y, this.width, this.height, this.borderColor(palette));
 
     graphics.enableScissor(x + 2, y, x + this.width - 2, y + this.height);
     this.renderInputText(graphics, palette);

@@ -24,15 +24,18 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import de.markusbordihn.dialogqueststoryengine.Constants;
+import de.markusbordihn.dialogqueststoryengine.content.field.CheckedContentParser;
 import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssueTracker;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.issue.IssueSeverity;
 import de.markusbordihn.dialogqueststoryengine.data.json.ContentParserGuard;
 import de.markusbordihn.dialogqueststoryengine.data.json.ParseResult;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.FileToIdConverter;
@@ -105,9 +108,16 @@ public abstract class AbstractJsonContentLoader<T> extends SimpleJsonResourceRel
               resourceLocation,
               filePath,
               fileEntry.getValue().getAsJsonObject(),
-              json -> this.parse(resourceLocation, filePath, json));
+              migratedJson ->
+                  CheckedContentParser.parse(
+                      this.contentType(),
+                      resourceLocation,
+                      filePath,
+                      migratedJson,
+                      json -> this.parse(resourceLocation, filePath, json)));
 
-      result.issues().forEach(ContentIssueTracker::record);
+      ContentIssueTracker.recordAll(result.issues());
+      logIssues(result.issues());
 
       if (result.isSuccess()) {
         loaded.put(resourceLocation, result.value().get());
@@ -127,6 +137,16 @@ public abstract class AbstractJsonContentLoader<T> extends SimpleJsonResourceRel
         Constants.LOG_PREFIX,
         loaded.size(),
         loaded.size() == 1 ? this.contentName() : this.contentNamePlural());
+  }
+
+  private static void logIssues(List<ContentIssue> issues) {
+    for (ContentIssue issue : issues) {
+      if (issue.severity() == IssueSeverity.ERROR) {
+        log.error("{} {}", Constants.LOG_PREFIX, issue.describe());
+      } else if (issue.code() == IssueCode.UNKNOWN_FIELD) {
+        log.warn("{} {}", Constants.LOG_PREFIX, issue.describe());
+      }
+    }
   }
 
   private void recordUnreadableFiles(

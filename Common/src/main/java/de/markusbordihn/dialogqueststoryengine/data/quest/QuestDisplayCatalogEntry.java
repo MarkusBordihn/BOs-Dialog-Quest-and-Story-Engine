@@ -52,6 +52,31 @@ public record QuestDisplayCatalogEntry(
   public static final int MAXIMUM_REWARD_ENTRIES = 32;
   public static final int MAXIMUM_STEPS = 32;
 
+  public QuestDisplayCatalogEntry withPlayerState(
+      QuestAvailability availability, List<ResourceLocation> visiblePrerequisites) {
+    return new QuestDisplayCatalogEntry(
+        this.questId,
+        this.titleKey,
+        this.descriptionKey,
+        this.categoryId,
+        this.categoryKey,
+        this.arcId,
+        this.arcKey,
+        this.arcOrder,
+        this.chapterId,
+        this.chapterKey,
+        this.chapterOrder,
+        this.icon,
+        availability,
+        this.prerequisiteMode,
+        visiblePrerequisites,
+        this.rewardTitleKey,
+        this.rewardDescriptionKey,
+        this.rewardEntries,
+        this.sortOrder,
+        this.steps);
+  }
+
   public static QuestDisplayCatalogEntry read(FriendlyByteBuf buffer) {
     ResourceLocation questId = buffer.readResourceLocation();
     String titleKey = buffer.readUtf();

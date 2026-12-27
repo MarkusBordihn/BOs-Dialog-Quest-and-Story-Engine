@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dialogqueststoryengine.quest.reward;
 
+import de.markusbordihn.dialogqueststoryengine.Constants;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestRewardClaimReason;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RewardEntry;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
@@ -27,17 +28,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public final class RewardGrantService {
+
+  private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private RewardGrantService() {}
 
   public static Optional<QuestRewardClaimReason> grantAll(
-      ServerPlayer player, List<RewardEntry> entries) {
-    if (entries.isEmpty()) {
-      return Optional.empty();
-    }
-
+      ServerPlayer player, List<RewardEntry> entries, Runnable markClaimed) {
     RewardGrantContext context = new RewardGrantContext(player);
     List<RewardHandler> handlers = new ArrayList<>(entries.size());
     for (RewardEntry entry : entries) {
@@ -52,9 +53,23 @@ public final class RewardGrantService {
       handlers.add(handler);
     }
 
+    markClaimed.run();
     for (int i = 0; i < entries.size(); i++) {
-      handlers.get(i).grant(context, entries.get(i));
+      grant(context, handlers.get(i), entries.get(i));
     }
     return Optional.empty();
+  }
+
+  private static void grant(RewardGrantContext context, RewardHandler handler, RewardEntry entry) {
+    try {
+      handler.grant(context, entry);
+    } catch (RuntimeException exception) {
+      log.error(
+          "{} Failed to grant reward {} to {}",
+          Constants.LOG_PREFIX,
+          entry,
+          context.player().getUUID(),
+          exception);
+    }
   }
 }

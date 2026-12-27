@@ -42,6 +42,8 @@ public record InteractionEntry(
     boolean cancelDefaultAction,
     ResourceLocation definitionId) {
 
+  public static final int MAXIMUM_LABEL_LENGTH = 256;
+
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   private static final String TAG_SOURCE = "Source";
@@ -237,7 +239,7 @@ public record InteractionEntry(
     UUID targetId = buffer.readUUID();
     TargetKind targetKind = buffer.readEnum(TargetKind.class);
     InteractionType interactionType = buffer.readEnum(InteractionType.class);
-    String label = buffer.readUtf();
+    String label = buffer.readUtf(MAXIMUM_LABEL_LENGTH);
     ResourceLocation dimension = buffer.readResourceLocation();
     BlockPos blockPos = buffer.readBoolean() ? buffer.readBlockPos() : null;
     ActionDataSet actionDataSet = ActionDataSet.readFromBuffer(buffer);

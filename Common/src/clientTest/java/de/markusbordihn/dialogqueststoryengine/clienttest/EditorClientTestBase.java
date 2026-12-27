@@ -31,9 +31,12 @@ abstract class EditorClientTestBase extends ClientTestBase {
   static final String EDITOR_SCREEN_CLASS =
       "de.markusbordihn.dialogqueststoryengine.client.screen.ui.BaseScreen$ScreenWrapper";
   static final String INTERACTION_WAND = "dialog_quest_and_story_engine:interaction_wand";
+  static final By MAIN_MENU_SUBTITLE = By.text("Manage interactions and test loaded content");
   static final By HOME_BUTTON = By.text("⌂");
   static final By SAVE_BUTTON = By.text("Save");
   static final By ADD_BUTTON = By.text("Add");
+  static final By DELETE_BUTTON = By.text("Delete");
+  static final By DISCARD_BUTTON = By.text("Discard");
   static final By EDIT_ACTIONS_BUTTON = By.text("Edit Actions");
   static final int PLATFORM_X = 120;
   static final int TARGET_Z = 3;
@@ -150,6 +153,10 @@ abstract class EditorClientTestBase extends ClientTestBase {
         i++) {
       client.pressKey("escape");
       client.await(Until.ticksElapsed(2));
+      if (client.findWidget(DISCARD_BUTTON).isPresent()) {
+        client.click(DISCARD_BUTTON);
+        client.await(Until.ticksElapsed(2));
+      }
     }
     client.await(Until.noScreen());
   }
@@ -162,7 +169,7 @@ abstract class EditorClientTestBase extends ClientTestBase {
   @AfterEach
   void removeTargetAndInteractions() {
     closeEditor();
-    client.runCommandSilently("dqse clear");
+    client.runCommandSilently("dqse clear confirm");
     client.fill(TestArea.block(PLATFORM_X, STANDING_Y, TARGET_Z), "minecraft:air");
     client.clearInventory();
   }

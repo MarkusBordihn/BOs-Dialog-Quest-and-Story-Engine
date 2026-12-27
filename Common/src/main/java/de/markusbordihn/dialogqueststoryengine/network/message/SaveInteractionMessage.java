@@ -24,7 +24,10 @@ import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEntry
 import de.markusbordihn.dialogqueststoryengine.data.interaction.InteractionEventType;
 import de.markusbordihn.dialogqueststoryengine.data.saveddata.InteractionSavedData;
 import de.markusbordihn.dialogqueststoryengine.interaction.ActionDiagnostics;
+import de.markusbordihn.dialogqueststoryengine.network.C2SRateLimiter;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkMessageRecord;
+import de.markusbordihn.dialogqueststoryengine.server.EditorContentSync;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -33,7 +36,8 @@ import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public record SaveInteractionMessage(InteractionEventType previousEventType, InteractionEntry entry)
+public record SaveInteractionMessage(
+    Optional<InteractionEventType> previousEventType, InteractionEntry entry)
     implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
@@ -41,14 +45,15 @@ public record SaveInteractionMessage(InteractionEventType previousEventType, Int
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   public static SaveInteractionMessage create(FriendlyByteBuf buffer) {
-    InteractionEventType previousEventType = buffer.readEnum(InteractionEventType.class);
+    Optional<InteractionEventType> previousEventType =
+        buffer.readOptional(typeBuffer -> typeBuffer.readEnum(InteractionEventType.class));
     InteractionEntry entry = InteractionEntry.readFromBuffer(buffer);
     return new SaveInteractionMessage(previousEventType, entry);
   }
 
   @Override
   public void write(FriendlyByteBuf buffer) {
-    buffer.writeEnum(this.previousEventType);
+    buffer.writeOptional(this.previousEventType, FriendlyByteBuf::writeEnum);
     this.entry.writeToBuffer(buffer);
   }
 
@@ -59,12 +64,30 @@ public record SaveInteractionMessage(InteractionEventType previousEventType, Int
 
   @Override
   public void handleServer(ServerPlayer serverPlayer) {
+    if (!C2SRateLimiter.allow(serverPlayer.getUUID())) {
+      return;
+    }
     if (!serverPlayer.hasPermissions(2)) {
       log.warn("Player {} lacks permission to save interaction.", serverPlayer.getName());
       return;
     }
     InteractionSavedData data = InteractionSavedData.get(serverPlayer.server);
-    InteractionEntry savedEntry = data.replace(this.previousEventType, this.entry);
+    data.registerUnlessOccupied(this.previousEventType, this.entry)
+        .ifPresentOrElse(
+            savedEntry -> reportSaved(serverPlayer, savedEntry),
+            () ->
+                serverPlayer.sendSystemMessage(
+                    Component.literal(
+                            "✖ Interaction '"
+                                + this.entry.label()
+                                + "' was not saved, the target already has one of the type "
+                                + this.entry.interactionType().key()
+                                + ".")
+                        .withStyle(ChatFormatting.RED)));
+    EditorContentSync.sendInteractions(serverPlayer);
+  }
+
+  private static void reportSaved(ServerPlayer serverPlayer, InteractionEntry savedEntry) {
     ActionDiagnostics.clear(savedEntry.targetId());
     serverPlayer.sendSystemMessage(
         Component.literal("✔ Saved interaction '" + savedEntry.label() + "'.")

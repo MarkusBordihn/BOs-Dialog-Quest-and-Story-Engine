@@ -51,8 +51,15 @@ public final class ClientProgressState {
     if (current != null && packet.revision() <= current.revision()) {
       return;
     }
-    Map<String, StepProgress> steps =
-        current == null ? new HashMap<>() : new HashMap<>(current.steps());
+    if (packet.questState() == QuestState.NOT_STARTED) {
+      quests.remove(packet.questId());
+      return;
+    }
+
+    boolean newRun =
+        current == null
+            || (packet.questState() == QuestState.ACTIVE && current.state() != QuestState.ACTIVE);
+    Map<String, StepProgress> steps = newRun ? new HashMap<>() : new HashMap<>(current.steps());
     steps.putAll(packet.changedSteps());
     quests.put(
         packet.questId(),
@@ -96,6 +103,10 @@ public final class ClientProgressState {
 
   public static Map<ResourceLocation, ClientQuestProgress> quests() {
     return Map.copyOf(quests);
+  }
+
+  public static Optional<ClientQuestProgress> quest(ResourceLocation questId) {
+    return Optional.ofNullable(quests.get(questId));
   }
 
   public static Set<ResourceLocation> unlockedStories() {

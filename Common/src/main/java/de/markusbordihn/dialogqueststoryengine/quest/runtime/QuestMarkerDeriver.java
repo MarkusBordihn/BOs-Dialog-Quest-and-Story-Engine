@@ -19,33 +19,28 @@
 
 package de.markusbordihn.dialogqueststoryengine.quest.runtime;
 
-import com.google.gson.JsonObject;
 import de.markusbordihn.dialogqueststoryengine.Constants;
-import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.data.marker.ClientMarker;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerAppearance;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerStatusText;
 import de.markusbordihn.dialogqueststoryengine.data.marker.MarkerTarget;
-import de.markusbordihn.dialogqueststoryengine.data.quest.QuestAvailability;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepProgress;
 import de.markusbordihn.dialogqueststoryengine.data.quest.StepState;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.QuestDefinition;
 import de.markusbordihn.dialogqueststoryengine.data.quest.content.RawQuestStep;
 import de.markusbordihn.dialogqueststoryengine.quest.step.types.CollectItemStepType;
-import de.markusbordihn.dialogqueststoryengine.quest.step.types.InteractEntityStepType;
 import de.markusbordihn.dialogqueststoryengine.quest.step.types.KillEntityStepType;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import de.markusbordihn.dialogqueststoryengine.state.QuestProgress;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class QuestMarkerDeriver {
 
-  private static final String FIELD_TARGET = "target";
   private static final String AUTO_MARKER_NAMESPACE = "dqse_auto";
   private static final ResourceLocation EXCLAMATION_ITEM_ID =
       new ResourceLocation(Constants.MOD_ID, Constants.MARKER_EXCLAMATION);
@@ -55,52 +50,54 @@ public final class QuestMarkerDeriver {
   private QuestMarkerDeriver() {}
 
   public static List<ClientMarker> derive(ServerPlayer player, PlayerState playerState) {
+    return QuestContentIndex.current().markerQuests().stream()
+        .flatMap(quest -> derive(player, playerState, quest).stream())
+        .toList();
+  }
+
+  static List<ClientMarker> derive(
+      ServerPlayer player, PlayerState playerState, IndexedQuest quest) {
+    if (quest.markerTargets().isEmpty()
+        || !QuestDisplayCatalogService.isVisible(player, playerState, quest.definition())) {
+      return List.of();
+    }
+
+    return switch (QuestAvailabilityService.availabilityFor(playerState, quest.definition())) {
+      case AVAILABLE -> quest.availableMarkers();
+      case ACTIVE -> deriveActiveMarkers(quest, playerState.getQuest(quest.id()));
+      default -> List.of();
+    };
+  }
+
+  static List<ClientMarker> availableMarkers(
+      ResourceLocation questId, Map<String, MarkerTarget> markerTargets) {
+    return markerTargets.entrySet().stream()
+        .map(
+            entry ->
+                autoMarker(
+                    questId,
+                    entry.getKey(),
+                    EXCLAMATION_ITEM_ID,
+                    entry.getValue(),
+                    Optional.empty()))
+        .toList();
+  }
+
+  private static List<ClientMarker> deriveActiveMarkers(
+      IndexedQuest quest, QuestProgress questProgress) {
+    Optional<MarkerStatusText> statusText =
+        countableStepStatus(quest.definition(), questProgress);
     List<ClientMarker> markers = new ArrayList<>();
-    for (QuestDefinition definition : QuestContentRegistry.all()) {
-      if (!QuestDisplayCatalogService.isVisible(player, playerState, definition)) {
-        continue;
-      }
-
-      QuestAvailability availability =
-          QuestAvailabilityService.availabilityFor(playerState, definition);
-      if (availability == QuestAvailability.AVAILABLE) {
-        deriveAvailableMarkers(definition, markers);
-      } else if (availability == QuestAvailability.ACTIVE) {
-        deriveActiveMarkers(definition, playerState.getQuest(definition.id()), markers);
-      }
-    }
+    quest
+        .markerTargets()
+        .forEach(
+            (stepId, target) -> {
+              StepProgress stepProgress = questProgress.steps().get(stepId);
+              if (stepProgress != null && stepProgress.state() == StepState.ACTIVE) {
+                markers.add(autoMarker(quest.id(), stepId, QUESTION_ITEM_ID, target, statusText));
+              }
+            });
     return markers;
-  }
-
-  private static void deriveAvailableMarkers(
-      QuestDefinition definition, List<ClientMarker> markers) {
-    for (RawQuestStep step : definition.logic().steps().values()) {
-      MarkerTarget target = interactStepTarget(step);
-      if (target != null) {
-        markers.add(
-            autoMarker(definition.id(), step.id(), EXCLAMATION_ITEM_ID, target, Optional.empty()));
-      }
-    }
-  }
-
-  private static void deriveActiveMarkers(
-      QuestDefinition definition, QuestProgress questProgress, List<ClientMarker> markers) {
-    if (questProgress == null) {
-      return;
-    }
-
-    Optional<MarkerStatusText> statusText = countableStepStatus(definition, questProgress);
-    for (RawQuestStep step : definition.logic().steps().values()) {
-      StepProgress stepProgress = questProgress.steps().get(step.id());
-      if (stepProgress == null || stepProgress.state() != StepState.ACTIVE) {
-        continue;
-      }
-
-      MarkerTarget target = interactStepTarget(step);
-      if (target != null) {
-        markers.add(autoMarker(definition.id(), step.id(), QUESTION_ITEM_ID, target, statusText));
-      }
-    }
   }
 
   private static Optional<MarkerStatusText> countableStepStatus(
@@ -123,25 +120,6 @@ public final class QuestMarkerDeriver {
       }
     }
     return Optional.empty();
-  }
-
-  private static MarkerTarget interactStepTarget(RawQuestStep step) {
-    if (!InteractEntityStepType.TYPE_ID.equals(step.type())) {
-      return null;
-    }
-
-    JsonObject jsonObject = step.typeSpecificJson();
-    if (!jsonObject.has(FIELD_TARGET) || !jsonObject.get(FIELD_TARGET).isJsonPrimitive()) {
-      return null;
-    }
-
-    String targetSpec = jsonObject.get(FIELD_TARGET).getAsString();
-    try {
-      return new MarkerTarget.EntityTarget(UUID.fromString(targetSpec));
-    } catch (IllegalArgumentException notAUuid) {
-      ResourceLocation entityTypeId = ResourceLocation.tryParse(targetSpec);
-      return entityTypeId != null ? new MarkerTarget.EntityTypeTarget(entityTypeId) : null;
-    }
   }
 
   private static ClientMarker autoMarker(

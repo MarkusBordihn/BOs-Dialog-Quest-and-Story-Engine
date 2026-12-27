@@ -28,15 +28,21 @@ import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 
 public record QuestStepContext(
     Player player,
     PlayerState playerState,
     ResourceLocation questId,
     RawQuestStep step,
-    StepProgress stepProgress) {
+    StepProgress stepProgress,
+    InventoryItemCounts itemCounts) {
 
   private static final String EVENT_ID = "quest-step-tracker";
+
+  public int itemCount(Item item) {
+    return this.itemCounts.countOf(item);
+  }
 
   public void progress(int amount) {
     if (this.player instanceof ServerPlayer serverPlayer) {

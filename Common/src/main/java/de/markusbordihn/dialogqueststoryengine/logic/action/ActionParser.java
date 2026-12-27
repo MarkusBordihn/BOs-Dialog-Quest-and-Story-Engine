@@ -26,6 +26,7 @@ import de.markusbordihn.dialogqueststoryengine.data.ContentType;
 import de.markusbordihn.dialogqueststoryengine.data.interaction.ActionType;
 import de.markusbordihn.dialogqueststoryengine.data.issue.ContentIssue;
 import de.markusbordihn.dialogqueststoryengine.data.issue.IssueCode;
+import de.markusbordihn.dialogqueststoryengine.data.json.OptionalFieldReader;
 import de.markusbordihn.dialogqueststoryengine.registry.ActionHandler;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
 import java.util.ArrayList;
@@ -68,6 +69,32 @@ public final class ActionParser {
   }
 
   private ActionParser() {}
+
+  public static Optional<ResourceLocation> shorthandType(JsonObject jsonObject) {
+    List<ResourceLocation> types =
+        SHORTHAND_KEYS.entrySet().stream()
+            .filter(shorthand -> jsonObject.has(shorthand.getKey()))
+            .map(Map.Entry::getValue)
+            .toList();
+    return types.size() == 1 ? Optional.of(types.get(0)) : Optional.empty();
+  }
+
+  public static ActionList parseActionsField(
+      JsonObject owner,
+      String fieldName,
+      String fieldPath,
+      ContentType contentType,
+      ResourceLocation contentId,
+      String filePath,
+      List<ContentIssue> issues) {
+    return parseList(
+        OptionalFieldReader.array(
+            owner, fieldName, fieldPath, contentType, contentId, filePath, issues),
+        contentType,
+        contentId,
+        filePath,
+        issues);
+  }
 
   public static ActionList parseList(
       JsonArray array,

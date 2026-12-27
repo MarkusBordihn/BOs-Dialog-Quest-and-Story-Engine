@@ -20,6 +20,7 @@
 package de.markusbordihn.dialogqueststoryengine.quest.runtime;
 
 import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
+import de.markusbordihn.dialogqueststoryengine.data.quest.QuestAvailability;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestDisplayCatalogEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.QuestStepDisplayEntry;
 import de.markusbordihn.dialogqueststoryengine.data.quest.RewardDisplayEntry;
@@ -35,6 +36,7 @@ import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -49,7 +51,7 @@ public final class QuestDisplayCatalogService {
     }
     Optional<Condition> visibility = definition.logic().visibilityCondition();
     if (visibility.isEmpty()) {
-      return false;
+      return true;
     }
     ConditionContext context =
         new ConditionContext(player, playerState, player == null ? null : player.server);
@@ -69,18 +71,33 @@ public final class QuestDisplayCatalogService {
 
   public static QuestDisplayCatalogEntry buildEntry(
       ServerPlayer player, PlayerState playerState, QuestDefinition definition) {
-    DisplaySection display = definition.display();
-    ResourceLocation questId = definition.id();
+    List<ResourceLocation> visiblePrerequisites =
+        prerequisites(
+            definition,
+            prerequisiteDefinition -> isVisible(player, playerState, prerequisiteDefinition));
+    return QuestContentIndex.current()
+        .quest(definition.id())
+        .orElseThrow()
+        .catalogEntry(
+            QuestAvailabilityService.availabilityFor(playerState, definition),
+            visiblePrerequisites);
+  }
 
-    List<ResourceLocation> visiblePrerequisites = new ArrayList<>();
+  private static List<ResourceLocation> prerequisites(
+      QuestDefinition definition, Predicate<QuestDefinition> filter) {
+    List<ResourceLocation> prerequisites = new ArrayList<>();
     for (ResourceLocation prerequisite : definition.logic().prerequisites().quests()) {
       QuestContentRegistry.get(prerequisite)
-          .filter(prerequisiteDefinition -> isVisible(player, playerState, prerequisiteDefinition))
-          .ifPresent(prerequisiteDefinition -> visiblePrerequisites.add(prerequisite));
+          .filter(filter)
+          .ifPresent(prerequisiteDefinition -> prerequisites.add(prerequisite));
     }
+    return List.copyOf(prerequisites);
+  }
 
+  static QuestDisplayCatalogEntry lockedEntry(QuestDefinition definition) {
+    DisplaySection display = definition.display();
     return new QuestDisplayCatalogEntry(
-        questId,
+        definition.id(),
         display.titleKey(),
         display.descriptionKey(),
         display.category(),
@@ -92,9 +109,9 @@ public final class QuestDisplayCatalogService {
         definition.narrative().chapterKey(),
         definition.narrative().chapterOrder(),
         display.icon(),
-        QuestAvailabilityService.availabilityFor(playerState, definition),
+        QuestAvailability.LOCKED,
         definition.logic().prerequisites().mode(),
-        visiblePrerequisites,
+        prerequisites(definition, prerequisiteDefinition -> true),
         definition.rewards().titleKey(),
         definition.rewards().descriptionKey(),
         rewardDisplayEntries(definition.rewards()),

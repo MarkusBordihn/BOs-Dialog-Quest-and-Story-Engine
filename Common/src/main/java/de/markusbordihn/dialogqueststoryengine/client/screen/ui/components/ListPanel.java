@@ -47,10 +47,6 @@ public class ListPanel<T> extends ScrollPanel {
     super(posX, posY, width, height);
   }
 
-  public List<T> getItems() {
-    return this.items;
-  }
-
   public void setItems(List<T> items) {
     this.items.clear();
     this.items.addAll(items);
@@ -80,14 +76,6 @@ public class ListPanel<T> extends ScrollPanel {
     return this.selectedIndex >= 0 && this.selectedIndex < this.items.size()
         ? this.items.get(this.selectedIndex)
         : null;
-  }
-
-  public int getSelectedIndex() {
-    return this.selectedIndex;
-  }
-
-  public void setSelectedIndex(int index) {
-    this.selectedIndex = index;
   }
 
   @Override

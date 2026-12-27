@@ -19,13 +19,11 @@
 
 package de.markusbordihn.dialogqueststoryengine.state;
 
-import de.markusbordihn.dialogqueststoryengine.content.quest.QuestContentRegistry;
 import de.markusbordihn.dialogqueststoryengine.network.NetworkHandlerManager;
 import de.markusbordihn.dialogqueststoryengine.network.message.session.QuestDeltaPacket;
 import de.markusbordihn.dialogqueststoryengine.quest.runtime.QuestChangeResult;
 import de.markusbordihn.dialogqueststoryengine.server.ServerEvents;
 import java.util.UUID;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -35,12 +33,6 @@ public final class QuestProgressSync {
 
   public static void register() {
     PlayerStateEvents.addQuestChangedListener(QuestProgressSync::onQuestChanged);
-    PlayerStateEvents.addFactChangedListener(
-        (playerUuid, scope, key, value) -> QuestCatalogSync.markDirty(playerUuid));
-    PlayerStateEvents.addStoryUnlockedListener(
-        (playerUuid, storyId) -> QuestCatalogSync.markDirty(playerUuid));
-    PlayerStateEvents.addStoryReadListener(
-        (playerUuid, storyId) -> QuestCatalogSync.markDirty(playerUuid));
   }
 
   private static void onQuestChanged(UUID playerUuid, QuestChangeResult change) {
@@ -53,7 +45,7 @@ public final class QuestProgressSync {
       return;
     }
 
-    QuestCatalogSync.sendQuest(player, playerState, change.questId());
+    QuestCatalogSync.sendStateChanges(player, playerState);
 
     QuestProgress progress = change.questProgress();
     NetworkHandlerManager.sendToPlayer(
@@ -64,11 +56,6 @@ public final class QuestProgressSync {
             change.changedSteps(),
             progress.rewardClaimState(),
             progress.revision()));
-
-    for (ResourceLocation dependent : QuestContentRegistry.dependentsOf(change.questId())) {
-      QuestCatalogSync.sendQuest(player, playerState, dependent);
-    }
-    QuestCatalogSync.markDirty(playerUuid);
   }
 
   private static ServerPlayer resolveOnlinePlayer(UUID playerUuid) {

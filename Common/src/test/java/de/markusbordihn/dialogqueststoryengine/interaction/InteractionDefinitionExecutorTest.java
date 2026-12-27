@@ -32,6 +32,7 @@ import de.markusbordihn.dialogqueststoryengine.logic.action.ActionList;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.ConditionGroup;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.GroupOperator;
 import de.markusbordihn.dialogqueststoryengine.logic.condition.types.FactExistsCondition;
+import de.markusbordihn.dialogqueststoryengine.state.DialogMemoryKeys;
 import de.markusbordihn.dialogqueststoryengine.state.PlayerState;
 import java.util.List;
 import java.util.UUID;
@@ -102,6 +103,13 @@ class InteractionDefinitionExecutorTest {
     assertTrue(
         playerState.hasFact(
             FactScope.PLAYER, InteractionDefinitionExecutor.onceFactKey(TEST_ID)));
+  }
+
+  @Test
+  void onceFactKey_isInternal() {
+    assertTrue(
+        InteractionDefinitionExecutor.onceFactKey(TEST_ID)
+            .startsWith(DialogMemoryKeys.INTERNAL_PREFIX));
   }
 
   @Test

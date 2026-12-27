@@ -179,6 +179,12 @@ public final class ActionDataExecutor {
       }
     }
 
+    Optional<String> missingContent = MissingActionContent.find(action);
+    if (missingContent.isPresent()) {
+      fail(targetId, player, action.type(), missingContent.get());
+      return;
+    }
+
     Action canonical = toCanonicalAction(action);
     if (canonical == null) {
       fail(targetId, player, action.type(), "incomplete action (missing id or field)");

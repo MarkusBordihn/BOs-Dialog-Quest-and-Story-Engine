@@ -26,6 +26,8 @@ import de.markusbordihn.dialogqueststoryengine.registry.ContentValidator;
 import de.markusbordihn.dialogqueststoryengine.registry.Registries;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.server.MinecraftServer;
 import org.apache.logging.log4j.LogManager;
@@ -43,21 +45,44 @@ public final class ValidationService {
     ContentIssueTracker.removeAll(recordedIssues);
     List<ContentIssue> foundIssues = new ArrayList<>();
     for (ContentValidator validator : Registries.VALIDATORS.values()) {
-      try {
-        foundIssues.addAll(validator.validate());
-      } catch (RuntimeException exception) {
-        log.error(
-            "{} Validator '{}' threw an exception: {}",
-            Constants.LOG_PREFIX,
-            validator.contentType(),
-            exception.getMessage(),
-            exception);
-      }
+      foundIssues.addAll(issuesFoundBy(validator));
     }
 
-    foundIssues.forEach(ContentIssueTracker::record);
+    ContentIssueTracker.recordAll(foundIssues);
     recordedIssues = List.copyOf(foundIssues);
     return foundIssues.size();
+  }
+
+  public static int validateWandBindings() {
+    Map<Boolean, List<ContentIssue>> issuesByWandBinding =
+        recordedIssues.stream()
+            .collect(Collectors.partitioningBy(WandBindingValidator::isWandBindingIssue));
+    List<ContentIssue> foundIssues = issuesFoundBy(new WandBindingValidator());
+    ContentIssueTracker.removeAll(issuesByWandBinding.get(true));
+    ContentIssueTracker.recordAll(foundIssues);
+    recordedIssues =
+        Stream.concat(issuesByWandBinding.get(false).stream(), foundIssues.stream()).toList();
+    if (!foundIssues.isEmpty()) {
+      log.warn(
+          "{} Found {} issue(s) in interaction wand bindings. Run /dqse validate for details.",
+          Constants.LOG_PREFIX,
+          foundIssues.size());
+    }
+    return foundIssues.size();
+  }
+
+  private static List<ContentIssue> issuesFoundBy(ContentValidator validator) {
+    try {
+      return validator.validate();
+    } catch (RuntimeException exception) {
+      log.error(
+          "{} Validator '{}' threw an exception: {}",
+          Constants.LOG_PREFIX,
+          validator.contentType(),
+          exception.getMessage(),
+          exception);
+      return List.of();
+    }
   }
 
   // MinecraftServer.getAdvancements still holds the old advancements while a reload is running.
@@ -65,7 +90,7 @@ public final class ValidationService {
     validate();
     List<ContentIssue> advancementIssues =
         AdvancementReferenceValidator.validate(server.getAdvancements());
-    advancementIssues.forEach(ContentIssueTracker::record);
+    ContentIssueTracker.recordAll(advancementIssues);
     recordedIssues = Stream.concat(recordedIssues.stream(), advancementIssues.stream()).toList();
     return recordedIssues.size();
   }
